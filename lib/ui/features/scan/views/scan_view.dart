@@ -1,0 +1,156 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../../../domain/conference_calendar.dart';
+import '../../../core/page_body.dart';
+import '../view_models/scan_view_model.dart';
+import 'attendance_day_bar.dart';
+import 'scan_result_card.dart';
+
+class ScanView extends StatefulWidget {
+  const ScanView({super.key, required this.viewModel, required this.canPreview});
+
+  final ScanViewModel viewModel;
+  final bool canPreview;
+
+  @override
+  State<ScanView> createState() => _ScanViewState();
+}
+
+class _ScanViewState extends State<ScanView> {
+  final _manual = TextEditingController();
+  var _handled = '';
+
+  @override
+  void initState() {
+    super.initState();
+    widget.viewModel.loadSettings();
+  }
+
+  @override
+  void dispose() {
+    _manual.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: widget.viewModel,
+      builder: (context, _) {
+        final model = widget.viewModel;
+        final participant = model.markFor(ScanPerson.participant);
+        final spouse = model.markFor(ScanPerson.spouse);
+        return PageBody(
+          maxWidth: 880,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            children: [
+              Text('Confirm attendance', style: theme.textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text(
+                'Scan the QR on the confirmation or in the participant’s app. A spouse QR ends with #spouse.',
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 16),
+              AttendanceDayBar(
+                now: model.now,
+                preview: model.preview,
+                selected: model.activity,
+                onSelected: model.chooseActivity,
+              ),
+              if (widget.canPreview) ...[
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Preview all days'),
+                  subtitle: const Text('For a managing organiser, before 10 December 2026.'),
+                  value: model.preview,
+                  onChanged: model.setPreview,
+                ),
+              ],
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  height: 240,
+                  child: MobileScanner(
+                    onDetect: (capture) async {
+                      final raw = capture.barcodes.isEmpty ? null : capture.barcodes.first.rawValue;
+                      if (raw == null || raw == _handled || model.working) return;
+                      final accepted = await model.lookup(raw);
+                      // Only latch a good parse so a bad phone-screen read can be retried.
+                      if (accepted) {
+                        _handled = raw;
+                      }
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('manual-code'),
+                controller: _manual,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  labelText: 'Or type the code',
+                  hintText: '18SEE-4821 or 18SEE-4821#spouse',
+                ),
+                onSubmitted: model.lookup,
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: model.working ? null : () => model.lookup(_manual.text),
+                child: Text(model.working ? 'Checking…' : 'Look up'),
+              ),
+              if (model.error != null) ...[
+                const SizedBox(height: 12),
+                Text(model.error!, style: TextStyle(color: theme.colorScheme.error)),
+              ],
+              if (participant != null && model.profile != null) ...[
+                const SizedBox(height: 16),
+                ScanResultCard(
+                  code: model.profile!.participantCode,
+                  affiliation: model.profile!.affiliation,
+                  category: model.profile!.category,
+                  participant: participant,
+                  spouse: spouse,
+                  selected: model.payload?.spouse == true ? ScanPerson.spouse : ScanPerson.participant,
+                  alert: model.alert,
+                  onMark: model.mark,
+                ),
+              ],
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final csv = await model.exportCsv();
+                  if (csv == null || !context.mounted) return;
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      files: [
+                        XFile.fromData(
+                          Uint8List.fromList(utf8.encode(csv)),
+                          mimeType: 'text/csv',
+                          name: '18see-attendance.csv',
+                        ),
+                      ],
+                      fileNameOverrides: const ['18see-attendance.csv'],
+                      subject: '18SEE attendance',
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.download_outlined),
+                label: const Text('Export attendance CSV'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

@@ -1,0 +1,7 @@
+project_id = "fghizqqnkwviyzchlnuv"
+
+[functions.attendee-login]
+verify_jwt = false
+
+[functions.admin-manage]
+verify_jwt = true
