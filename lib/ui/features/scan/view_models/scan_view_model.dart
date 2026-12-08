@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../../config.dart';
 import '../../../../data/conference_repository.dart';
 import '../../../../domain/conference_calendar.dart';
+import '../../../core/attendance_count_board.dart';
 import '../../../../domain/qr_payload.dart';
 import '../../../../domain/records.dart';
 import '../views/scan_result_card.dart';
@@ -19,7 +22,9 @@ class ScanViewModel extends ChangeNotifier {
   final ConferenceRepository _repository;
   final String? organiserId;
   final DateTime Function() _clock;
+  final countsBoard = AttendanceCountBoard();
   final _time = DateFormat('d MMM, h:mm a');
+  RealtimeChannel? _countsChannel;
 
   ScanActivity activity = ScanActivity.onsiteRegistration;
   bool preview = false;
@@ -41,7 +46,17 @@ class ScanViewModel extends ChangeNotifier {
     } catch (_) {
       preview = false;
     }
+    await refreshCounts();
+    _countsChannel ??= _repository.watchAttendance(() {
+      refreshCounts();
+    });
     notifyListeners();
+  }
+
+  Future<void> refreshCounts() async {
+    try {
+      countsBoard.apply(await _repository.attendanceCounts(), _clock());
+    } catch (_) {}
   }
 
   Future<void> setPreview(bool value) async {
@@ -65,15 +80,12 @@ class ScanViewModel extends ChangeNotifier {
     if (current != null) _loadMarks(current.id);
   }
 
-  /// Returns true when the text contains a valid 18SEE code shape.
+  /// Returns true when the server accepted the scan text (or calendar blocked it).
   Future<bool> lookup(String raw) async {
-    final parsed = QrPayload.tryParse(raw);
-    if (parsed == null) {
-      final sample = QrPayload.clipRaw(raw);
-      error = sample.isEmpty
-          ? 'That QR code is not an 18SEE registration number.'
-          : 'That QR code is not an 18SEE registration number. Read: $sample';
+    if (raw.trim().isEmpty) {
+      error = 'That QR code is not an 18SEE registration number.';
       profile = null;
+      payload = null;
       notifyListeners();
       return false;
     }
@@ -87,26 +99,23 @@ class ScanViewModel extends ChangeNotifier {
     alert = null;
     notifyListeners();
     try {
-      final found = await _repository.registrationByCode(parsed.code);
-      if (found == null || !found.detailsVerified) {
-        profile = null;
-        error = 'That registration number was not recognised.';
-        return true;
-      }
-      if (parsed.spouse && !found.hasSpouse) {
-        profile = null;
-        error = 'This registration has no spouse.';
-        return true;
-      }
-      profile = found;
-      payload = parsed;
-      await _loadMarks(found.id);
-      final existing = marks[parsed.spouse ? ScanPerson.spouse : ScanPerson.participant];
+      final found = await _repository.lookupScanRaw(raw);
+      profile = found.profile;
+      payload = QrPayload(code: found.code);
+      await _loadMarks(found.profile.id);
+      final existing = marks[ScanPerson.participant];
       if (existing != null) {
-        alert = _alert(found, existing);
+        alert = _alert(found.profile, existing);
       }
       return true;
+    } on AppFailure catch (failure) {
+      profile = null;
+      payload = null;
+      error = failure.message;
+      return false;
     } catch (_) {
+      profile = null;
+      payload = null;
       error = 'The registration could not be opened.';
       return true;
     } finally {
@@ -131,6 +140,7 @@ class ScanViewModel extends ChangeNotifier {
       marks = {...marks, person: result.scan};
       alert = result.alreadyRecorded ? _alert(current, result.scan) : null;
       error = null;
+      if (result.counts.isNotEmpty) countsBoard.apply(result.counts, _clock());
     } catch (_) {
       error = 'The scan could not be saved.';
     } finally {
@@ -154,10 +164,9 @@ class ScanViewModel extends ChangeNotifier {
   PersonMark? markFor(ScanPerson person) {
     final current = profile;
     if (current == null) return null;
-    if (person == ScanPerson.spouse && !current.hasSpouse) return null;
     final scan = marks[person];
     return PersonMark(
-      name: current.displayName(person),
+      name: current.displayName,
       recorded: scan != null,
       recordedLabel: scan == null ? null : _time.format(scan.scannedAt),
     );
@@ -171,8 +180,18 @@ class ScanViewModel extends ChangeNotifier {
     };
   }
 
+  @override
+  void dispose() {
+    final channel = _countsChannel;
+    if (channel != null) {
+      _repository.removeChannel(channel);
+    }
+    countsBoard.dispose();
+    super.dispose();
+  }
+
   String _alert(RegistrationProfile person, AttendanceScan scan) {
     final who = organiserNames[scan.scannedBy] ?? 'an organiser';
-    return '${person.displayName(scan.person)} was already scanned at ${_time.format(scan.scannedAt)} by $who.';
+    return '${person.displayName} was already scanned at ${_time.format(scan.scannedAt)} by $who.';
   }
 }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "175616522336",
+    "project_id": "see-2026-e7f2e",
+    "storage_bucket": "see-2026-e7f2e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:175616522336:android:c9399e1a4845cc9a4bab05",
+        "android_client_info": {
+          "package_name": "in.ac.iitr.see.see_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDv9puci0TF_vvbUBaBsqhfn6WbPsS8V6g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

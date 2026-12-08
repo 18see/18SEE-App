@@ -1,27 +1,32 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../config.dart';
+import '../../../../data/auth_repository.dart';
 import '../../../../domain/qr_payload.dart';
-
-enum LoginDoor { participant, organiser }
 
 class LoginViewModel extends ChangeNotifier {
   LoginViewModel({
-    required Future<void> Function(String code) signInWithCode,
-    required Future<void> Function({required String email, required String password}) signInOrganiser,
+    required Future<AttendeeLoginChallenge?> Function(String code) signInWithCode,
+    required Future<void> Function({required String code, required String otp}) verifyOtp,
   })  : _signInWithCode = signInWithCode,
-        _signInOrganiser = signInOrganiser;
+        _verifyOtp = verifyOtp;
 
-  final Future<void> Function(String code) _signInWithCode;
-  final Future<void> Function({required String email, required String password}) _signInOrganiser;
+  static const invalidCode = 'invalid_code';
+  static const signInFailed = 'sign_in_failed';
 
-  LoginDoor door = LoginDoor.participant;
+  final Future<AttendeeLoginChallenge?> Function(String code) _signInWithCode;
+  final Future<void> Function({required String code, required String otp}) _verifyOtp;
+
   bool submitting = false;
+  String? pendingCode;
+  String? emailHint;
   String? error;
 
-  void choose(LoginDoor value) {
-    if (door == value) return;
-    door = value;
+  bool get awaitingOtp => pendingCode != null;
+
+  void clearOtp() {
+    pendingCode = null;
+    emailHint = null;
     error = null;
     notifyListeners();
   }
@@ -29,15 +34,23 @@ class LoginViewModel extends ChangeNotifier {
   Future<bool> signInParticipant(String raw) {
     final code = QrPayload.participantCode(raw);
     if (code == null) {
-      error = 'Enter your registration number, like 18SEE-4821.';
+      error = invalidCode;
       notifyListeners();
       return Future.value(false);
     }
-    return _run(() => _signInWithCode(code));
+    return _run(() async {
+      final challenge = await _signInWithCode(code);
+      if (challenge != null) {
+        pendingCode = code;
+        emailHint = challenge.emailHint;
+      }
+    });
   }
 
-  Future<bool> signInOrganiser({required String email, required String password}) {
-    return _run(() => _signInOrganiser(email: email, password: password));
+  Future<bool> submitOtp(String otp) {
+    final code = pendingCode;
+    if (code == null) return Future.value(false);
+    return _run(() => _verifyOtp(code: code, otp: otp));
   }
 
   Future<bool> _run(Future<void> Function() action) async {
@@ -51,7 +64,7 @@ class LoginViewModel extends ChangeNotifier {
       error = failure.message;
       return false;
     } catch (_) {
-      error = 'Sign-in did not complete. Try again.';
+      error = signInFailed;
       return false;
     } finally {
       submitting = false;

@@ -34,7 +34,10 @@ dependencies:
     sdk: flutter
 
   cupertino_icons: ^1.0.8
+  flutter_localizations:
+    sdk: flutter
   material_ui: ^1.11.1
+  cupertino_ui: ^1.1.7
   supabase_flutter: ^2.18.3
   go_router: ^18.1.4
   provider: ^6.1.5+1
@@ -47,6 +50,12 @@ dependencies:
   image: ^4.13.1
   url_launcher: ^6.3.3
   crop_your_image: ^2.0.1
+  shared_preferences: ^2.5.3
+  flutter_local_notifications: ^19.5.0
+  timezone: ^0.10.1
+  file_picker: ^13.4.1
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:
@@ -58,12 +67,22 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/brand/iitr_logo.png
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: assets/brand/iitr_logo.png
+  remove_alpha_ios: true
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
 flutter:
+  generate: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

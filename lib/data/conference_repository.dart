@@ -4,8 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
 import '../domain/attendance_csv.dart';
+import '../domain/certificate_access.dart';
 import '../domain/conference_calendar.dart';
+import '../domain/content.dart';
+import '../domain/device_token_policy.dart';
 import '../domain/post_id.dart';
+import '../domain/programme.dart';
 import '../domain/records.dart';
 
 class ConferenceRepository {
@@ -14,7 +18,7 @@ class ConferenceRepository {
   final SupabaseClient _client;
 
   static const _registrationColumns =
-      'id, participant_code, full_name, badge_name, email, mobile, designation, affiliation, department, country, category, food_preference, registering_for_paper, paper_id, paper_title, bringing_companion, companion_name, companion_remarks, photo_path, spouse_photo_path, details_verified';
+      'id, participant_code, full_name, badge_name, email, mobile, designation, affiliation, department, country, category, food_preference, registering_for_paper, paper_id, paper_title, photo_path, details_verified';
 
   Future<RegistrationProfile?> registrationForCurrentUser(String? registrationId) async {
     if (registrationId == null || registrationId.isEmpty) return null;
@@ -37,6 +41,45 @@ class ConferenceRepository {
     return RegistrationProfile.fromJson(data);
   }
 
+  /// Resolves camera/typed text on the server (18SEE-XXXX or bare XXXX).
+  Future<({RegistrationProfile profile, String code})> lookupScanRaw(String raw) async {
+    try {
+      final response = await _client.functions.invoke('scan-lookup', body: {'raw': raw});
+      final data = response.data;
+      if (data is Map && data['registration'] is Map) {
+        final profile = RegistrationProfile.fromJson(Map<String, dynamic>.from(data['registration'] as Map));
+        final code = data['code'] is String && (data['code'] as String).isNotEmpty
+            ? data['code'] as String
+            : profile.participantCode;
+        return (profile: profile, code: code);
+      }
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] is String) throw AppFailure(details['error'] as String);
+      throw AppFailure('The registration could not be opened.');
+    }
+    throw AppFailure('That registration number was not recognised.');
+  }
+
+  /// Desk search by name, phone, email, code, or institution.
+  Future<List<RegistrationProfile>> searchRegistrations(String q) async {
+    try {
+      final response = await _client.functions.invoke('registration-search', body: {'q': q});
+      final data = response.data;
+      if (data is Map && data['results'] is List) {
+        return [
+          for (final row in data['results'] as List)
+            if (row is Map) RegistrationProfile.fromJson(Map<String, dynamic>.from(row)),
+        ];
+      }
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] is String) throw AppFailure(details['error'] as String);
+      throw AppFailure('Registrations could not be searched.');
+    }
+    throw AppFailure('Registrations could not be searched.');
+  }
+
   Future<String?> signedPhotoUrl(String? path) async {
     if (path == null || path.isEmpty) return null;
     return _client.storage.from('attendee-photos').createSignedUrl(path, 60 * 60);
@@ -44,20 +87,17 @@ class ConferenceRepository {
 
   Future<void> uploadPhoto({
     required String registrationId,
-    required bool spouse,
     required Uint8List bytes,
     required String contentType,
   }) async {
     final extension = contentType.contains('png') ? 'png' : 'jpg';
-    final path = '$registrationId/${spouse ? 'spouse' : 'participant'}.$extension';
+    final path = '$registrationId/participant.$extension';
     await _client.storage.from('attendee-photos').uploadBinary(
           path,
           bytes,
           fileOptions: FileOptions(upsert: true, contentType: contentType),
         );
-    await _client.from('registrations').update({
-      spouse ? 'spouse_photo_path' : 'photo_path': path,
-    }).eq('id', registrationId);
+    await _client.from('registrations').update({'photo_path': path}).eq('id', registrationId);
   }
 
   Future<String?> signedPostUrl(String? path) async {
@@ -242,14 +282,35 @@ class ConferenceRepository {
     return [for (final row in rows) AttendanceScan.fromJson(row)];
   }
 
-  /// Records one scan. Returns the existing row when this person was already
-  /// marked for the activity, so the caller can show the duplicate alert.
+  /// Records one scan through the attendance-record function. Falls back to a
+  /// direct insert when that function is not deployed yet.
   Future<ScanWriteResult> recordScan({
     required String registrationId,
     required ScanPerson person,
     required ScanActivity activity,
     required String organiserId,
   }) async {
+    try {
+      final response = await _client.functions.invoke('attendance-record', body: {
+        'registration_id': registrationId,
+        'person': person.storageValue,
+        'activity': activity.storageValue,
+      });
+      final data = response.data;
+      if (data is Map && data['scan'] is Map) {
+        return ScanWriteResult(
+          scan: AttendanceScan.fromJson(Map<String, dynamic>.from(data['scan'] as Map)),
+          alreadyRecorded: data['alreadyRecorded'] == true,
+          counts: _countMap(data['countsByActivity']),
+        );
+      }
+    } on FunctionException catch (error) {
+      if (error.status != 404) {
+        final details = error.details;
+        if (details is Map && details['error'] is String) throw AppFailure(details['error'] as String);
+        throw AppFailure('The scan could not be saved.');
+      }
+    }
     try {
       final inserted = await _client
           .from('attendance_scans')
@@ -275,6 +336,141 @@ class ConferenceRepository {
     }
   }
 
+  Future<Map<String, int>> attendanceCounts() async {
+    final rows = await _client.rpc('attendance_counts');
+    final counts = <String, int>{};
+    if (rows is List) {
+      for (final row in rows) {
+        if (row is Map && row['activity'] is String && row['scan_count'] is num) {
+          counts[row['activity'] as String] = (row['scan_count'] as num).toInt();
+        }
+      }
+    }
+    return counts;
+  }
+
+  RealtimeChannel watchAttendance(void Function() onChange) {
+    return _client
+        .channel('attendance-counts')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'attendance_scans',
+          callback: (_) => onChange(),
+        )
+        .subscribe();
+  }
+
+  Future<List<ProgrammeSession>> publishedSessions() async {
+    final rows = await _client
+        .from('sessions')
+        .select('id, title, track, room, starts_at, ends_at, day_key, sort_order, published, description')
+        .eq('published', true)
+        .order('starts_at');
+    return [for (final row in rows) ProgrammeSession.fromJson(row)];
+  }
+
+  Future<Set<String>> starredSessionIds(String? registrationId) async {
+    if (registrationId == null || registrationId.isEmpty) return {};
+    final rows = await _client.from('session_stars').select('session_id').eq('registration_id', registrationId);
+    return {for (final row in rows) row['session_id'] as String};
+  }
+
+  Future<void> setSessionStar({
+    required String? registrationId,
+    required String sessionId,
+    required bool starred,
+  }) async {
+    if (registrationId == null || registrationId.isEmpty) return;
+    if (starred) {
+      await _client.from('session_stars').upsert({
+        'registration_id': registrationId,
+        'session_id': sessionId,
+      });
+    } else {
+      await _client.from('session_stars').delete().eq('registration_id', registrationId).eq('session_id', sessionId);
+    }
+  }
+
+  Future<List<FaqItem>> faqs() async {
+    final rows = await _client
+        .from('faq_items')
+        .select('id, question, answer_md, sort_order')
+        .eq('published', true)
+        .order('sort_order');
+    return [for (final row in rows) FaqItem.fromJson(row)];
+  }
+
+  Future<List<CampusPlace>> campusPlaces({String? category}) async {
+    var query = _client
+        .from('campus_places')
+        .select('id, name, category, description, phone, maps_url, sort_order, published')
+        .eq('published', true);
+    if (category != null) query = query.eq('category', category);
+    final rows = await query.order('sort_order');
+    return [for (final row in rows) CampusPlace.fromJson(row)];
+  }
+
+  Future<List<CapacityRow>> capacityBoard() async {
+    final rows = await _client.rpc('registration_capacity_board');
+    if (rows is! List) return const [];
+    return [for (final row in rows) CapacityRow.fromJson(Map<String, dynamic>.from(row as Map))];
+  }
+
+  Future<CertificateResult> downloadCertificate() async {
+    try {
+      final response = await _client.functions.invoke('certificate-download');
+      final data = response.data;
+      if (data is Map && data['url'] is String) {
+        return CertificateResult(url: data['url'] as String, message: '');
+      }
+    } on FunctionException catch (error) {
+      final details = error.details;
+      final message = details is Map && details['error'] is String
+          ? details['error'] as String
+          : certificateWifiMessage;
+      return CertificateResult(url: null, message: message);
+    }
+    return const CertificateResult(url: null, message: 'The certificate could not be prepared.');
+  }
+
+  Future<OtpLookupResult> lookupLatestOtp(String participantCode) async {
+    try {
+      final response = await _client.functions.invoke('otp-lookup', body: {'code': participantCode});
+      final data = response.data;
+      if (data is Map && data['otp'] is String && (data['otp'] as String).isNotEmpty) {
+        final expiresRaw = data['expires_at'];
+        return OtpLookupResult(
+          otp: data['otp'] as String,
+          emailHint: data['email_hint'] is String ? data['email_hint'] as String : '',
+          expiresAt: expiresRaw is String ? DateTime.tryParse(expiresRaw)?.toLocal() : null,
+        );
+      }
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] is String) throw AppFailure(details['error'] as String);
+    }
+    throw AppFailure('No active sign-in code. Ask them to tap Continue again.');
+  }
+
+  Future<void> saveDeviceToken({required String? userId, required String token, required String platform}) async {
+    if (!shouldStoreDeviceToken(signedIn: userId != null && userId.isNotEmpty, token: token)) return;
+    await _client.from('device_tokens').upsert({
+      'user_id': userId,
+      'token': token.trim(),
+      'platform': platform,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'user_id,token');
+  }
+
+  Map<String, int> _countMap(Object? raw) {
+    if (raw is! Map) return const {};
+    return {
+      for (final entry in raw.entries)
+        if (entry.key is String && entry.value is num) entry.key as String: (entry.value as num).toInt(),
+    };
+  }
+
   Future<bool> attendancePreview() async {
     final row = await _client.from('app_settings').select('value').eq('key', 'attendance_preview').maybeSingle();
     final value = row?['value'];
@@ -293,31 +489,77 @@ class ConferenceRepository {
     return [for (final row in rows) OrganiserProfile.fromJson(row)];
   }
 
-  Future<void> createOrganiser({
-    required String fullName,
-    required String email,
-    required String password,
-    required bool canManageAdmins,
-  }) async {
-    await _invokeAdmin({
-      'action': 'create',
-      'full_name': fullName.trim(),
-      'email': email.trim(),
-      'password': password,
-      'can_manage_admins': canManageAdmins,
-    });
+  Future<List<AppOrganiser>> organiserAllowlist() async {
+    final rows = await _client.from('app_organisers').select('participant_code, email, can_manage_admins').order('participant_code');
+    return [for (final row in rows) AppOrganiser.fromJson(row)];
   }
 
-  Future<void> setOrganiserPassword({
-    required String userId,
-    required String password,
+  /// Sets email only when the registration has none (desk form).
+  /// Pass [replace] for organiser-grant so an existing matching address is kept.
+  Future<void> setSignInEmail({
+    required String participantCode,
+    required String email,
+    bool replace = false,
+  }) async {
+    try {
+      final response = await _client.functions.invoke('set-signin-email', body: {
+        'code': participantCode,
+        'email': email.trim().toLowerCase(),
+        'replace': replace,
+      });
+      final data = response.data;
+      if (data is Map && data['ok'] == true) return;
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] is String) throw AppFailure(details['error'] as String);
+      throw AppFailure('The sign-in email could not be saved.');
+    }
+    throw AppFailure('The sign-in email could not be saved.');
+  }
+
+  Future<void> grantOrganiser({
+    required String participantCode,
+    required String email,
     required bool canManageAdmins,
   }) async {
-    await _invokeAdmin({
-      'action': 'set_password',
-      'user_id': userId,
-      'password': password,
-      'can_manage_admins': canManageAdmins,
+    try {
+      final response = await _client.functions.invoke('grant-organiser', body: {
+        'code': participantCode,
+        'email': email.trim().toLowerCase(),
+        'can_manage_admins': canManageAdmins,
+      });
+      final data = response.data;
+      if (data is Map && data['ok'] == true) return;
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] is String) throw AppFailure(details['error'] as String);
+      throw AppFailure('Organiser access could not be saved.');
+    }
+    throw AppFailure('Organiser access could not be saved.');
+  }
+
+  Future<void> revokeOrganiser(String participantCode) async {
+    await _client.from('app_organisers').delete().eq('participant_code', participantCode);
+  }
+
+  Future<void> attachCertificate({required String participantCode, required Uint8List bytes}) async {
+    if (bytes.length < 5 || bytes.length > 10 * 1024 * 1024 || String.fromCharCodes(bytes.take(5)) != '%PDF-') {
+      throw AppFailure('Choose a PDF up to 10 MB.');
+    }
+    final person = await registrationByCode(participantCode);
+    if (person == null) throw AppFailure('That registration number was not recognised.');
+    if (!person.registeringForPaper) throw AppFailure('Certificates are available to presenting authors.');
+    final path = '${person.id}/certificate.pdf';
+    await _client.storage.from('certificates').uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(upsert: true, contentType: 'application/pdf'),
+        );
+    await _client.from('author_certificates').delete().eq('registration_id', person.id);
+    await _client.from('author_certificates').insert({
+      'registration_id': person.id,
+      'storage_path': path,
+      'paper_id': person.paperId.trim().isEmpty ? null : person.paperId.trim(),
     });
   }
 
@@ -330,7 +572,7 @@ class ConferenceRepository {
         AttendanceExportRow(
           activity: scan.activity,
           person: scan.person,
-          name: person.displayName(scan.person),
+          name: person.displayName,
           participantCode: person.participantCode,
           badgeName: person.badgeName,
           affiliation: person.affiliation,
@@ -349,23 +591,27 @@ class ConferenceRepository {
     final rows = await _client.from('registrations').select(_registrationColumns).inFilter('id', unique);
     return {for (final row in rows) row['id'] as String: RegistrationProfile.fromJson(row)};
   }
-
-  Future<void> _invokeAdmin(Map<String, dynamic> body) async {
-    try {
-      await _client.functions.invoke('admin-manage', body: body);
-    } on FunctionException catch (error) {
-      final details = error.details;
-      if (details is Map && details['error'] is String) {
-        throw AppFailure(details['error'] as String);
-      }
-      throw AppFailure('The organiser change could not be saved.');
-    }
-  }
 }
 
 class ScanWriteResult {
-  const ScanWriteResult({required this.scan, required this.alreadyRecorded});
+  const ScanWriteResult({required this.scan, required this.alreadyRecorded, this.counts = const {}});
 
   final AttendanceScan scan;
   final bool alreadyRecorded;
+  final Map<String, int> counts;
+}
+
+class CertificateResult {
+  const CertificateResult({required this.url, required this.message});
+
+  final String? url;
+  final String message;
+}
+
+class OtpLookupResult {
+  const OtpLookupResult({required this.otp, required this.emailHint, this.expiresAt});
+
+  final String otp;
+  final String emailHint;
+  final DateTime? expiresAt;
 }

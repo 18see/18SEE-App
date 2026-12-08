@@ -1,69 +1,64 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:see_app/domain/conference_calendar.dart';
 import 'package:see_app/domain/qr_payload.dart';
 import 'package:see_app/ui/features/scan/views/scan_result_card.dart';
 
 void main() {
-  testWidgets('a spouse QR uses the partner code and a marker', (tester) async {
-    final payload = QrPayload.tryParse('18see-4762#SPOUSE');
+  test('a plain QR uses the registration number only', () {
+    final payload = QrPayload.tryParse('18SEE-4762');
     expect(payload, isNotNull);
     expect(payload!.code, '18SEE-4762');
-    expect(payload.spouse, isTrue);
-    expect(payload.text, '18SEE-4762#spouse');
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ScanResultCard(
-            code: payload.code,
-            affiliation: 'IIT Roorkee',
-            category: 'SAARC Delegates',
-            participant: const PersonMark(name: 'Asha Rao', recorded: false),
-            spouse: PersonMark(name: 'Ravi Rao', recorded: false),
-            selected: ScanPerson.spouse,
-            onMark: (_) {},
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('18SEE-4762'), findsOneWidget);
-    expect(find.text('Ravi Rao'), findsOneWidget);
+    expect(payload.text, '18SEE-4762');
   });
 
-  testWidgets('a duplicate spouse scan leaves the participant unmarked', (tester) async {
-    final marked = <ScanPerson>[];
+  testWidgets('shows one mark tile for the scanned person', (tester) async {
+    var marked = false;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: ScanResultCard(
             code: '18SEE-4762',
             affiliation: 'IIT Roorkee',
-            category: 'SAARC Delegates',
+            category: 'Delegate',
             participant: const PersonMark(name: 'Asha Rao', recorded: false),
-            spouse: const PersonMark(
-              name: 'Ravi Rao',
+            onMark: (_) => marked = true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Asha Rao'), findsOneWidget);
+    expect(find.byKey(const Key('mark-participant')), findsOneWidget);
+    expect(find.byKey(const Key('mark-spouse')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('mark-participant')));
+    expect(marked, isTrue);
+  });
+
+  testWidgets('a duplicate scan disables mark', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ScanResultCard(
+            code: '18SEE-4762',
+            affiliation: 'IIT Roorkee',
+            category: 'Delegate',
+            participant: const PersonMark(
+              name: 'Asha Rao',
               recorded: true,
-              recordedLabel: '10 Dec, 10:15 AM',
+              recordedLabel: '8 Dec, 4:00 pm',
             ),
-            selected: ScanPerson.spouse,
-            alert: 'Ravi Rao was already scanned at 10 Dec, 10:15 AM by the desk.',
-            onMark: marked.add,
+            alert: 'Asha Rao was already scanned.',
+            onMark: (_) {},
           ),
         ),
       ),
     );
 
     expect(find.byKey(const Key('duplicate-alert')), findsOneWidget);
-    expect(find.text('Already scanned'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('mark-participant')));
-    await tester.pump();
-
-    expect(marked, [ScanPerson.participant]);
-    expect(find.text('Asha Rao'), findsOneWidget);
-    final spouseButton = tester.widget<FilledButton>(find.byKey(const Key('mark-spouse')));
-    expect(spouseButton.onPressed, isNull);
+    final button = tester.widget<FilledButton>(find.byKey(const Key('mark-participant')));
+    expect(button.onPressed, isNull);
+    expect(ScanPerson.participant.storageValue, 'participant');
   });
 }

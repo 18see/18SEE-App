@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/app_localizations.dart';
 import '../view_models/login_view_model.dart';
 
 class LoginView extends StatefulWidget {
@@ -13,25 +14,31 @@ class LoginView extends StatefulWidget {
 
 class _LoginViewState extends State<LoginView> {
   final _code = TextEditingController();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
+  final _otp = TextEditingController();
 
   @override
   void dispose() {
     _code.dispose();
-    _email.dispose();
-    _password.dispose();
+    _otp.dispose();
     super.dispose();
+  }
+
+  String _errorText(AppLocalizations l10n, String code) {
+    return switch (code) {
+      LoginViewModel.invalidCode => l10n.invalidCode,
+      LoginViewModel.signInFailed => l10n.signInFailed,
+      _ => code,
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: widget.viewModel,
       builder: (context, _) {
         final model = widget.viewModel;
-        final participant = model.door == LoginDoor.participant;
         return Scaffold(
           body: SafeArea(
             child: Center(
@@ -42,68 +49,49 @@ class _LoginViewState extends State<LoginView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Image.asset('assets/brand/iitr_logo.png', height: 72),
-                      const SizedBox(height: 20),
-                      Text('18SEE', style: theme.textTheme.headlineMedium),
-                      const SizedBox(height: 4),
+                      Center(child: Image.asset('assets/brand/iitr_logo.png', height: 128)),
+                      const SizedBox(height: 24),
                       Text(
-                        '18th Symposium on Earthquake Engineering',
-                        style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        l10n.appTitle,
+                        style: theme.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w700),
+                        textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '10–12 December 2026 · IIT Roorkee',
+                        l10n.symposiumLine,
+                        style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.datesLine,
                         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 24),
-                      SegmentedButton<LoginDoor>(
-                        segments: const [
-                          ButtonSegment(value: LoginDoor.participant, label: Text('Participant')),
-                          ButtonSegment(value: LoginDoor.organiser, label: Text('Organiser')),
-                        ],
-                        selected: {model.door},
-                        onSelectionChanged: model.submitting ? null : (value) => model.choose(value.first),
-                      ),
-                      const SizedBox(height: 24),
-                      if (participant) ...[
-                        Text(
-                          'Enter the registration number from your confirmation, for example 18SEE-4821.',
-                          style: theme.textTheme.bodyMedium,
-                        ),
+                      const SizedBox(height: 32),
+                      if (model.awaitingOtp) ...[
+                        Text(l10n.otpHelp(model.emailHint ?? '')),
                         const SizedBox(height: 12),
+                        TextField(
+                          key: const Key('otp-code'),
+                          controller: _otp,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(labelText: l10n.otpLabel),
+                          onSubmitted: model.submitting ? null : (_) => model.submitOtp(_otp.text),
+                        ),
+                      ] else ...[
                         TextField(
                           key: const Key('participant-code'),
                           controller: _code,
                           textCapitalization: TextCapitalization.characters,
                           autocorrect: false,
-                          decoration: const InputDecoration(
-                            labelText: 'Registration number',
-                            hintText: '18SEE-4821',
-                          ),
+                          decoration: InputDecoration(labelText: l10n.registrationNumber),
                           onSubmitted: model.submitting ? null : (_) => model.signInParticipant(_code.text),
-                        ),
-                      ] else ...[
-                        TextField(
-                          key: const Key('organiser-email'),
-                          controller: _email,
-                          keyboardType: TextInputType.emailAddress,
-                          autocorrect: false,
-                          decoration: const InputDecoration(labelText: 'Email'),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          key: const Key('organiser-password'),
-                          controller: _password,
-                          obscureText: true,
-                          decoration: const InputDecoration(labelText: 'Password'),
-                          onSubmitted: model.submitting
-                              ? null
-                              : (_) => model.signInOrganiser(email: _email.text, password: _password.text),
                         ),
                       ],
                       if (model.error != null) ...[
                         const SizedBox(height: 12),
-                        Text(model.error!, style: TextStyle(color: theme.colorScheme.error)),
+                        Text(_errorText(l10n, model.error!), style: TextStyle(color: theme.colorScheme.error)),
                       ],
                       const SizedBox(height: 20),
                       FilledButton(
@@ -111,14 +99,22 @@ class _LoginViewState extends State<LoginView> {
                         onPressed: model.submitting
                             ? null
                             : () {
-                                if (participant) {
-                                  model.signInParticipant(_code.text);
+                                if (model.awaitingOtp) {
+                                  model.submitOtp(_otp.text);
                                 } else {
-                                  model.signInOrganiser(email: _email.text, password: _password.text);
+                                  model.signInParticipant(_code.text);
                                 }
                               },
-                        child: Text(model.submitting ? 'Checking…' : 'Continue'),
+                        child: Text(
+                          model.submitting
+                              ? l10n.checking
+                              : model.awaitingOtp
+                                  ? l10n.verify
+                                  : l10n.continueLabel,
+                        ),
                       ),
+                      if (model.awaitingOtp)
+                        TextButton(onPressed: model.submitting ? null : model.clearOtp, child: Text(l10n.back)),
                     ],
                   ),
                 ),

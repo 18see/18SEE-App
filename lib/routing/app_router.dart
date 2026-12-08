@@ -4,9 +4,23 @@ import 'package:provider/provider.dart';
 
 import '../data/auth_repository.dart';
 import '../data/conference_repository.dart';
+import '../data/place_cache.dart';
+import '../data/reminder_scheduler.dart';
+import '../data/star_prefs.dart';
+import '../l10n/app_localizations.dart';
 import '../ui/core/app_shell.dart';
+import '../ui/core/external_link.dart';
+import '../ui/core/locale_controller.dart';
 import '../ui/core/owned_notifier.dart';
 import '../ui/core/session_controller.dart';
+import '../ui/features/info/content_scaffold.dart';
+import '../ui/features/info/views/campus_view.dart';
+import '../ui/features/info/views/capacity_view.dart';
+import '../ui/features/info/views/faq_view.dart';
+import '../ui/features/info/views/info_hub_view.dart';
+import '../ui/features/info/views/medical_view.dart';
+import '../ui/features/programme/view_models/programme_view_model.dart';
+import '../ui/features/programme/views/programme_view.dart';
 import '../ui/features/account/view_models/account_view_model.dart';
 import '../ui/features/account/views/account_view.dart';
 import '../ui/features/admin_announcements/view_models/admin_announcements_view_model.dart';
@@ -19,6 +33,8 @@ import '../ui/features/contact/view_models/contact_view_model.dart';
 import '../ui/features/contact/views/contact_view.dart';
 import '../ui/features/inbox/view_models/inbox_view_model.dart';
 import '../ui/features/inbox/views/inbox_view.dart';
+import '../ui/features/find/view_models/find_view_model.dart';
+import '../ui/features/find/views/find_view.dart';
 import '../ui/features/organisers/view_models/organisers_view_model.dart';
 import '../ui/features/organisers/views/organisers_view.dart';
 import '../ui/features/scan/view_models/scan_view_model.dart';
@@ -42,7 +58,6 @@ GoRouter buildRouter(SessionController session) {
       if (location == '/login') return session.isAdmin ? '/admin/scan' : '/announcements';
       if (session.isAdmin && !location.startsWith('/admin')) return '/admin/scan';
       if (!session.isAdmin && location.startsWith('/admin')) return '/announcements';
-      if (location == '/admin/organisers' && !session.canManageAdmins) return '/admin/scan';
       return null;
     },
     routes: [
@@ -52,8 +67,8 @@ GoRouter buildRouter(SessionController session) {
           create: () {
             final auth = context.read<AppDependencies>().auth;
             return LoginViewModel(
-              signInWithCode: auth.signInWithParticipantCode,
-              signInOrganiser: auth.signInOrganiser,
+              signInWithCode: auth.startAttendeeLogin,
+              verifyOtp: auth.verifyAttendeeOtp,
             );
           },
           builder: (context, model) => LoginView(viewModel: model),
@@ -62,27 +77,79 @@ GoRouter buildRouter(SessionController session) {
       ShellRoute(
         builder: (context, state, child) {
           final admin = session.isAdmin;
+          final l10n = AppLocalizations.of(context);
           final destinations = admin
               ? [
-                  const ShellDestination(path: '/admin/scan', label: 'Scan', icon: Icons.qr_code_scanner),
-                  const ShellDestination(path: '/admin/announcements', label: 'Announcements', icon: Icons.campaign_outlined),
-                  const ShellDestination(path: '/admin/messages', label: 'Messages', icon: Icons.mail_outline),
-                  if (session.canManageAdmins)
-                    const ShellDestination(path: '/admin/organisers', label: 'Organisers', icon: Icons.group_outlined),
+                  ShellDestination(path: '/admin/scan', label: l10n.shellScan, icon: Icons.qr_code_scanner),
+                  ShellDestination(path: '/admin/find', label: l10n.shellFind, icon: Icons.person_search_outlined),
+                  ShellDestination(path: '/admin/programme', label: l10n.shellProgramme, icon: Icons.event_note_outlined),
+                  ShellDestination(path: '/admin/announcements', label: l10n.shellAnnouncements, icon: Icons.campaign_outlined),
+                  ShellDestination(path: '/admin/post', label: l10n.shellPost, icon: Icons.edit_note_outlined),
+                  ShellDestination(path: '/admin/messages', label: l10n.shellMessages, icon: Icons.mail_outline),
+                  ShellDestination(path: '/admin/capacity', label: l10n.infoCapacity, icon: Icons.event_seat_outlined),
+                  ShellDestination(path: '/admin/organisers', label: l10n.shellOrganisers, icon: Icons.group_outlined),
                 ]
-              : const [
-                  ShellDestination(path: '/announcements', label: 'Announcements', icon: Icons.campaign_outlined),
-                  ShellDestination(path: '/contact', label: 'Contact', icon: Icons.forum_outlined),
-                  ShellDestination(path: '/account', label: 'My account', icon: Icons.badge_outlined),
+              : [
+                  ShellDestination(path: '/programme', label: l10n.shellProgramme, icon: Icons.event_note_outlined),
+                  ShellDestination(path: '/announcements', label: l10n.shellAnnouncements, icon: Icons.campaign_outlined),
+                  ShellDestination(path: '/info', label: l10n.shellInfo, icon: Icons.info_outline),
+                  ShellDestination(path: '/info/medical', label: l10n.shellMedical, icon: Icons.medical_services_outlined),
+                  ShellDestination(path: '/contact', label: l10n.shellContact, icon: Icons.forum_outlined),
+                  ShellDestination(path: '/account', label: l10n.shellAccount, icon: Icons.badge_outlined),
                 ];
           return AppShell(
             location: state.uri.path,
             destinations: destinations,
+            showAccount: !admin,
             onSignOut: () => context.read<AppDependencies>().auth.signOut(),
             child: child,
           );
         },
         routes: [
+          GoRoute(
+            path: '/programme',
+            builder: (context, state) => _programme(context, session, canStar: true),
+          ),
+          GoRoute(
+            path: '/info',
+            builder: (context, state) => const InfoHubView(),
+            routes: [
+              GoRoute(
+                path: 'faq',
+                builder: (context, state) => OwnedNotifier(
+                  create: () => ContentViewModel(context.read<AppDependencies>().conference.faqs)..load(),
+                  builder: (context, model) => FaqView(model: model),
+                ),
+              ),
+              GoRoute(
+                path: 'campus',
+                builder: (context, state) => OwnedNotifier(
+                  create: () => ContentViewModel(
+                    () => context.read<AppDependencies>().conference.campusPlaces(),
+                  )..load(),
+                  builder: (context, model) => CampusView(model: model, onOpen: openExternal),
+                ),
+              ),
+              GoRoute(
+                path: 'medical',
+                builder: (context, state) {
+                  final conference = context.read<AppDependencies>().conference;
+                  final cache = PlaceCache(
+                    context.read<LocaleController>().preferences,
+                    category: 'medical',
+                  );
+                  return OwnedNotifier(
+                    create: () => ContentViewModel(
+                      () => conference.campusPlaces(category: 'medical'),
+                      readCache: cache.read,
+                      writeCache: cache.write,
+                    )..load(),
+                    builder: (context, model) => MedicalView(model: model, onOpen: openExternal),
+                  );
+                },
+              ),
+            ],
+          ),
           GoRoute(
             path: '/announcements',
             builder: (context, state) => OwnedNotifier(
@@ -125,7 +192,28 @@ GoRouter buildRouter(SessionController session) {
             ),
           ),
           GoRoute(
+            path: '/admin/find',
+            builder: (context, state) => OwnedNotifier(
+              create: () => FindViewModel(context.read<AppDependencies>().conference),
+              builder: (context, model) => FindView(viewModel: model),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/programme',
+            builder: (context, state) => _programme(context, session, canStar: false),
+          ),
+          GoRoute(
             path: '/admin/announcements',
+            builder: (context, state) => OwnedNotifier(
+              create: () => AnnouncementsViewModel(
+                context.read<AppDependencies>().conference,
+                includeUnpublished: false,
+              ),
+              builder: (context, model) => AnnouncementsView(viewModel: model),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/post',
             builder: (context, state) => OwnedNotifier(
               create: () => AdminAnnouncementsViewModel(
                 context.read<AppDependencies>().conference,
@@ -145,14 +233,55 @@ GoRouter buildRouter(SessionController session) {
             ),
           ),
           GoRoute(
+            path: '/admin/capacity',
+            builder: (context, state) => OwnedNotifier(
+              create: () => ContentViewModel(context.read<AppDependencies>().conference.capacityBoard)..load(),
+              builder: (context, model) => CapacityView(model: model),
+            ),
+          ),
+          GoRoute(
             path: '/admin/organisers',
             builder: (context, state) => OwnedNotifier(
               create: () => OrganisersViewModel(context.read<AppDependencies>().conference),
-              builder: (context, model) => OrganisersView(viewModel: model),
+              builder: (context, model) => OrganisersView(
+                viewModel: model,
+                canManageAllowlist: session.canManageAdmins,
+              ),
             ),
           ),
         ],
       ),
     ],
+  );
+}
+
+Widget _programme(BuildContext context, SessionController session, {required bool canStar}) {
+  final repository = context.read<AppDependencies>().conference;
+  final registrationId = session.registrationId ?? '';
+  final stars = StarPrefs(context.read<LocaleController>().preferences, registrationId: registrationId);
+  return OwnedNotifier(
+    create: () => ProgrammeViewModel(
+      loadSessions: repository.publishedSessions,
+      loadStarred: () async {
+        final local = await stars.load();
+        if (!canStar || registrationId.isEmpty) return local;
+        try {
+          final remote = await repository.starredSessionIds(registrationId);
+          await stars.replace(remote);
+          return remote;
+        } catch (_) {
+          return local;
+        }
+      },
+      setStarred: (id, starred) async {
+        await stars.setStarred(id, starred);
+        if (registrationId.isEmpty) return;
+        await repository.setSessionStar(registrationId: registrationId, sessionId: id, starred: starred);
+      },
+      onLoaded: (sessions) {
+        ReminderScheduler.instance.reschedule(sessions);
+      },
+    ),
+    builder: (context, model) => ProgrammeView(viewModel: model, canStar: canStar),
   );
 }

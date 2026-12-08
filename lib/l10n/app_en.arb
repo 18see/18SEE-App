@@ -1,0 +1,113 @@
+{
+  "@@locale": "en",
+  "appTitle": "18SEE",
+  "logOut": "Log out",
+  "shellProgramme": "Programme",
+  "shellAnnouncements": "Announcements",
+  "shellPost": "Post",
+  "shellInfo": "Info",
+  "shellMedical": "Medical",
+  "shellContact": "Contact",
+  "shellAccount": "My account",
+  "accountPill": "Account",
+  "shellScan": "Scan",
+  "shellFind": "Find",
+  "shellMessages": "Messages",
+  "shellOrganisers": "Organisers",
+  "findTitle": "Find registration",
+  "findHelp": "When someone forgets their registration number, search by name, phone, email, or institution.",
+  "findQueryLabel": "Search",
+  "findQueryHint": "Name, phone, email, or 18SEE-4821",
+  "findAction": "Search",
+  "findSearching": "Searching…",
+  "findEmpty": "No registrations matched that search.",
+  "findFieldCode": "Code",
+  "findFieldName": "Name",
+  "findFieldBadge": "Badge",
+  "findFieldMobile": "Mobile",
+  "findFieldEmail": "Email",
+  "findFieldAffiliation": "Institution",
+  "findFieldCategory": "Category",
+  "findNotVerified": "Details are not verified yet.",
+  "participant": "Participant",
+  "organiser": "Organiser",
+  "symposiumLine": "18th Symposium on Earthquake Engineering",
+  "datesLine": "10–12 December 2026 · IIT Roorkee",
+  "loginHelp": "Enter the registration number from your confirmation, for example 18SEE-4821.",
+  "registrationNumber": "Registration number",
+  "hintCode": "18SEE-4821",
+  "email": "Email",
+  "password": "Password",
+  "checking": "Checking…",
+  "continueLabel": "Continue",
+  "invalidCode": "Enter your registration number, like 18SEE-4821.",
+  "signInFailed": "Sign-in did not complete. Try again.",
+  "otpHelp": "Enter the code sent to {hint}",
+  "@otpHelp": {
+    "placeholders": {
+      "hint": { "type": "String" }
+    }
+  },
+  "otpLabel": "Email code",
+  "verify": "Verify",
+  "back": "Back",
+  "myDay": "My day",
+  "allSessions": "All",
+  "upcoming": "Upcoming",
+  "live": "Live",
+  "done": "Done",
+  "noSessions": "No sessions published yet.",
+  "noStarred": "Nothing starred yet.",
+  "couldNotLoad": "This could not be loaded.",
+  "roomLabel": "Room",
+  "starSession": "Star",
+  "unstarSession": "Remove star",
+  "faqTitle": "FAQ",
+  "noFaqs": "No questions published yet.",
+  "infoFaq": "FAQ",
+  "infoCampus": "Campus",
+  "infoMedical": "Medical",
+  "infoCapacity": "Registration status",
+  "campusTitle": "Campus",
+  "noPlaces": "No places published yet.",
+  "medicalTitle": "Medical",
+  "noMedical": "No medical contacts published yet.",
+  "call": "Call",
+  "capacityRegistered": "{count} registered",
+  "@capacityRegistered": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "capacityRemaining": "{count} remaining",
+  "@capacityRemaining": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "legendRegistered": "Registered",
+  "legendRemaining": "Remaining",
+  "fullCategory": "Full",
+  "capacityNotSet": "Capacity not set",
+  "noCategories": "No categories published yet.",
+  "certificate": "Download certificate",
+  "certificateWifiHint": "Connect to IIT Roorkee Wi‑Fi to download.",
+  "certificateDialogTitle": "Certificate",
+  "certificateOk": "OK",
+  "otpLookupTitle": "Last sign-in code",
+  "otpLookupHelp": "When someone cannot open the email, look up the code that was just sent to their registration.",
+  "otpLookupAction": "Show last sign-in code",
+  "otpLookupLooking": "Looking up…",
+  "otpLookupSentTo": "Sent to {hint}",
+  "@otpLookupSentTo": {
+    "placeholders": {
+      "hint": { "type": "String" }
+    }
+  },
+  "otpLookupExpires": "Expires {when}",
+  "@otpLookupExpires": {
+    "placeholders": {
+      "when": { "type": "String" }
+    }
+  }
+}

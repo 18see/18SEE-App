@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../domain/qr_payload.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../core/page_body.dart';
 import '../view_models/account_view_model.dart';
 
@@ -35,7 +36,7 @@ class _AccountViewState extends State<AccountView> {
         if (profile == null) {
           return Center(child: Text(model.error ?? 'Your registration could not be opened.'));
         }
-        final code = QrPayload(code: profile.participantCode, spouse: false);
+        final code = QrPayload(code: profile.participantCode);
         return PageBody(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -51,8 +52,8 @@ class _AccountViewState extends State<AccountView> {
                 photoUrl: model.photoUrl,
                 qrText: code.text,
                 uploading: model.uploading,
-                onCamera: () => model.pickPhoto(spouse: false, source: ImageSource.camera),
-                onLibrary: () => model.pickPhoto(spouse: false, source: ImageSource.gallery),
+                onCamera: () => model.pickPhoto(source: ImageSource.camera),
+                onLibrary: () => model.pickPhoto(source: ImageSource.gallery),
               ),
               const SizedBox(height: 16),
               Card(
@@ -78,19 +79,8 @@ class _AccountViewState extends State<AccountView> {
                   ),
                 ),
               ),
-              if (profile.hasSpouse) ...[
-                const SizedBox(height: 16),
-                _IdentityCard(
-                  name: profile.companionName,
-                  caption: 'Spouse · ${profile.participantCode}#spouse',
-                  photoUrl: model.spousePhotoUrl,
-                  qrText: QrPayload(code: profile.participantCode, spouse: true).text,
-                  uploading: model.uploading,
-                  note: profile.companionRemarks,
-                  onCamera: () => model.pickPhoto(spouse: true, source: ImageSource.camera),
-                  onLibrary: () => model.pickPhoto(spouse: true, source: ImageSource.gallery),
-                ),
-              ],
+              const SizedBox(height: 16),
+              _AccountExtras(model: model),
               const SizedBox(height: 20),
               OutlinedButton(onPressed: model.signOut, child: const Text('Log out')),
             ],
@@ -189,6 +179,60 @@ class _Photo extends StatelessWidget {
                 child: Icon(Icons.person, size: 56, color: scheme.onSurfaceVariant),
               )
             : Image.network(url!, fit: BoxFit.cover),
+      ),
+    );
+  }
+}
+
+class _AccountExtras extends StatelessWidget {
+  const _AccountExtras({required this.model});
+
+  final AccountViewModel model;
+
+  Future<void> _onDownload(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final message = await model.downloadCertificate();
+    if (message == null || !context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.certificateDialogTitle),
+        content: Text(message),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.certificateOk),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    if (model.profile?.registeringForPaper != true) {
+      return const SizedBox.shrink();
+    }
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton(onPressed: () => _onDownload(context), child: Text(l10n.certificate)),
+            const SizedBox(height: 8),
+            Text(
+              model.certificateMessage ?? l10n.certificateWifiHint,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: model.certificateMessage != null
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

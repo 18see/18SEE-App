@@ -17,9 +17,7 @@ class ScanResultCard extends StatelessWidget {
     required this.affiliation,
     required this.category,
     required this.participant,
-    required this.selected,
     required this.onMark,
-    this.spouse,
     this.alert,
   });
 
@@ -27,8 +25,6 @@ class ScanResultCard extends StatelessWidget {
   final String affiliation;
   final String category;
   final PersonMark participant;
-  final PersonMark? spouse;
-  final ScanPerson selected;
   final String? alert;
   final ValueChanged<ScanPerson> onMark;
 
@@ -53,18 +49,8 @@ class ScanResultCard extends StatelessWidget {
             _PersonTile(
               person: ScanPerson.participant,
               mark: participant,
-              selected: selected == ScanPerson.participant,
               onMark: onMark,
             ),
-            if (spouse != null) ...[
-              const SizedBox(height: 8),
-              _PersonTile(
-                person: ScanPerson.spouse,
-                mark: spouse!,
-                selected: selected == ScanPerson.spouse,
-                onMark: onMark,
-              ),
-            ],
           ],
         ),
       ),
@@ -76,13 +62,11 @@ class _PersonTile extends StatelessWidget {
   const _PersonTile({
     required this.person,
     required this.mark,
-    required this.selected,
     required this.onMark,
   });
 
   final ScanPerson person;
   final PersonMark mark;
-  final bool selected;
   final ValueChanged<ScanPerson> onMark;
 
   @override
@@ -91,9 +75,7 @@ class _PersonTile extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: selected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
-        ),
+        border: Border.all(color: theme.colorScheme.primary),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),

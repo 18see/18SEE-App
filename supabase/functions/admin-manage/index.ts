@@ -20,6 +20,7 @@ type Body = {
   full_name?: string;
   can_manage_admins?: boolean;
   user_id?: string;
+  registration_id?: string;
 };
 
 Deno.serve(async (req) => {
@@ -103,6 +104,29 @@ Deno.serve(async (req) => {
     if (updated.error) return json(400, { error: updated.error.message });
     await admin.from("organiser_profiles").update({ can_manage_admins: canManage }).eq("user_id", userId);
     return json(200, { user_id: userId });
+  }
+
+  if (body.action === "revoke_registration_sessions") {
+    const registrationId = String(body.registration_id ?? "").trim();
+    if (!registrationId) return json(400, { error: "Choose a registration." });
+    const { data: registration } = await admin.from("registrations").select("auth_user_id").eq("id", registrationId).maybeSingle();
+    const attendeeId = registration?.auth_user_id as string | null;
+    if (attendeeId) {
+      await fetch(`${url}/auth/v1/admin/users/${attendeeId}/logout`, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ scope: "global" }),
+      });
+    }
+    await admin.from("registration_device_sessions")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("registration_id", registrationId)
+      .is("revoked_at", null);
+    return json(200, { revoked: true });
   }
 
   return json(400, { error: "This action is not available." });

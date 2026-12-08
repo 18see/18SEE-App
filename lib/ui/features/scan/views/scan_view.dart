@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'package:intl/intl.dart';
+
 import '../../../../domain/conference_calendar.dart';
 import '../../../core/page_body.dart';
 import '../view_models/scan_view_model.dart';
@@ -45,7 +47,6 @@ class _ScanViewState extends State<ScanView> {
       builder: (context, _) {
         final model = widget.viewModel;
         final participant = model.markFor(ScanPerson.participant);
-        final spouse = model.markFor(ScanPerson.spouse);
         return PageBody(
           maxWidth: 880,
           child: ListView(
@@ -54,10 +55,33 @@ class _ScanViewState extends State<ScanView> {
               Text('Confirm attendance', style: theme.textTheme.headlineSmall),
               const SizedBox(height: 8),
               Text(
-                'Scan the QR on the confirmation or in the participant’s app. A spouse QR ends with #spouse.',
+                'Scan the QR on the confirmation or in the participant’s app. Each person uses their own 18SEE registration number.',
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 16),
+              ListenableBuilder(
+                listenable: model.countsBoard,
+                builder: (context, _) {
+                  final counts = model.countsBoard.counts;
+                  final updated = model.countsBoard.updatedAt;
+                  if (counts.isEmpty && updated == null) return const SizedBox.shrink();
+                  final format = DateFormat('h:mm a');
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final activity in ScanActivity.values)
+                          Chip(
+                            label: Text('${activity.label}: ${counts[activity.storageValue] ?? 0}'),
+                          ),
+                        if (updated != null) Chip(label: Text('Updated ${format.format(updated)}')),
+                      ],
+                    ),
+                  );
+                },
+              ),
               AttendanceDayBar(
                 now: model.now,
                 preview: model.preview,
@@ -69,7 +93,7 @@ class _ScanViewState extends State<ScanView> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Preview all days'),
-                  subtitle: const Text('For a managing organiser, before 10 December 2026.'),
+                  subtitle: const Text('For a managing organiser, before 9 December 2026.'),
                   value: model.preview,
                   onChanged: model.setPreview,
                 ),
@@ -99,7 +123,7 @@ class _ScanViewState extends State<ScanView> {
                 textCapitalization: TextCapitalization.characters,
                 decoration: const InputDecoration(
                   labelText: 'Or type the code',
-                  hintText: '18SEE-4821 or 18SEE-4821#spouse',
+                  hintText: '18SEE-4821',
                 ),
                 onSubmitted: model.lookup,
               ),
@@ -119,8 +143,6 @@ class _ScanViewState extends State<ScanView> {
                   affiliation: model.profile!.affiliation,
                   category: model.profile!.category,
                   participant: participant,
-                  spouse: spouse,
-                  selected: model.payload?.spouse == true ? ScanPerson.spouse : ScanPerson.participant,
                   alert: model.alert,
                   onMark: model.mark,
                 ),

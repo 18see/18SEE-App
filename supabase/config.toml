@@ -5,3 +5,27 @@ verify_jwt = false
 
 [functions.admin-manage]
 verify_jwt = true
+
+[functions.attendance-record]
+verify_jwt = true
+
+[functions.certificate-download]
+verify_jwt = true
+
+[functions.otp-lookup]
+verify_jwt = true
+
+[functions.extra-claim]
+verify_jwt = false
+
+[functions.scan-lookup]
+verify_jwt = true
+
+[functions.registration-search]
+verify_jwt = true
+
+[functions.set-signin-email]
+verify_jwt = true
+
+[functions.grant-organiser]
+verify_jwt = true

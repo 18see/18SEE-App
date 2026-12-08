@@ -1,5 +1,6 @@
 enum ScanActivity {
   onsiteRegistration('onsite_registration', 'On-site registration'),
+  day0('day0', 'Day 0'),
   day1('day1', 'Day 1'),
   day2('day2', 'Day 2'),
   day3('day3', 'Day 3');
@@ -18,8 +19,7 @@ enum ScanActivity {
 }
 
 enum ScanPerson {
-  participant('participant', 'Participant'),
-  spouse('spouse', 'Spouse');
+  participant('participant', 'Participant');
 
   const ScanPerson(this.storageValue, this.label);
 
@@ -34,9 +34,10 @@ enum ScanPerson {
   }
 }
 
-/// Symposium days in Asia/Kolkata: 10, 11 and 12 December 2026.
+/// Symposium days in Asia/Kolkata: 9–12 December 2026 (Day 0 through Day 3).
 class ConferenceCalendar {
   static const kolkataOffset = Duration(hours: 5, minutes: 30);
+  static final day0 = DateTime(2026, 12, 9);
   static final day1 = DateTime(2026, 12, 10);
   static final day2 = DateTime(2026, 12, 11);
   static final day3 = DateTime(2026, 12, 12);
@@ -47,7 +48,10 @@ class ConferenceCalendar {
   }
 
   static bool isConferenceDay(DateTime date) {
-    return _sameDay(date, day1) || _sameDay(date, day2) || _sameDay(date, day3);
+    return _sameDay(date, day0) ||
+        _sameDay(date, day1) ||
+        _sameDay(date, day2) ||
+        _sameDay(date, day3);
   }
 
   static bool isEnabled(ScanActivity activity, DateTime instant, {required bool preview}) {
@@ -56,6 +60,8 @@ class ConferenceCalendar {
     switch (activity) {
       case ScanActivity.onsiteRegistration:
         return isConferenceDay(date);
+      case ScanActivity.day0:
+        return _sameDay(date, day0);
       case ScanActivity.day1:
         return _sameDay(date, day1);
       case ScanActivity.day2:

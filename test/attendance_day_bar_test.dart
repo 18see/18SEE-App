@@ -24,10 +24,21 @@ void main() {
     return button.onPressed != null;
   }
 
+  testWidgets('opens on-site registration and day 0 on 9 December 2026', (tester) async {
+    await pump(tester, DateTime.utc(2026, 12, 9, 4));
+
+    expect(enabled(tester, 'activity-onsite_registration'), isTrue);
+    expect(enabled(tester, 'activity-day0'), isTrue);
+    expect(enabled(tester, 'activity-day1'), isFalse);
+    expect(enabled(tester, 'activity-day2'), isFalse);
+    expect(enabled(tester, 'activity-day3'), isFalse);
+  });
+
   testWidgets('opens on-site registration and day 1 only on 10 December 2026', (tester) async {
     await pump(tester, DateTime.utc(2026, 12, 10, 4));
 
     expect(enabled(tester, 'activity-onsite_registration'), isTrue);
+    expect(enabled(tester, 'activity-day0'), isFalse);
     expect(enabled(tester, 'activity-day1'), isTrue);
     expect(enabled(tester, 'activity-day2'), isFalse);
     expect(enabled(tester, 'activity-day3'), isFalse);
@@ -46,10 +57,12 @@ void main() {
 
   testWidgets('keeps the day buttons closed before the symposium unless preview is on', (tester) async {
     await pump(tester, DateTime.utc(2026, 11, 23, 4));
+    expect(enabled(tester, 'activity-day0'), isFalse);
     expect(enabled(tester, 'activity-day1'), isFalse);
     expect(enabled(tester, 'activity-onsite_registration'), isFalse);
 
     await pump(tester, DateTime.utc(2026, 11, 23, 4), preview: true);
+    expect(enabled(tester, 'activity-day0'), isTrue);
     expect(enabled(tester, 'activity-day1'), isTrue);
     expect(enabled(tester, 'activity-day2'), isTrue);
     expect(enabled(tester, 'activity-day3'), isTrue);

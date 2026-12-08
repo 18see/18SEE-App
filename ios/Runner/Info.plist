@@ -9,9 +9,9 @@
 	<key>CFBundleDisplayName</key>
 	<string>18SEE</string>
 	<key>NSCameraUsageDescription</key>
-	<string>The camera scans participant QR codes and can take a badge photo.</string>
+	<string>18SEE uses the camera to scan attendance QR codes and to take badge or announcement photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a photo for the symposium badge.</string>
+	<string>18SEE uses your photo library so you can attach a badge photo or a picture to a message or announcement.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

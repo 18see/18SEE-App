@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/app_localizations.dart';
+
 class ShellDestination {
   const ShellDestination({required this.path, required this.label, required this.icon});
 
@@ -16,16 +18,27 @@ class AppShell extends StatelessWidget {
     required this.destinations,
     required this.onSignOut,
     required this.child,
+    this.showAccount = false,
   });
 
   final String location;
   final List<ShellDestination> destinations;
   final VoidCallback onSignOut;
   final Widget child;
+  final bool showAccount;
 
   int get _index {
-    final index = destinations.indexWhere((item) => location.startsWith(item.path));
-    return index < 0 ? 0 : index;
+    var best = -1;
+    var length = -1;
+    for (var i = 0; i < destinations.length; i++) {
+      final path = destinations[i].path;
+      final matches = location == path || location.startsWith('$path/');
+      if (matches && path.length > length) {
+        length = path.length;
+        best = i;
+      }
+    }
+    return best < 0 ? 0 : best;
   }
 
   void _go(BuildContext context, int index) {
@@ -49,13 +62,16 @@ class AppShell extends StatelessWidget {
           ],
           trailing: Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: IconButton(tooltip: 'Log out', onPressed: onSignOut, icon: const Icon(Icons.logout)),
+            child: IconButton(
+              tooltip: AppLocalizations.of(context).logOut,
+              onPressed: onSignOut,
+              icon: const Icon(Icons.logout),
+            ),
           ),
         );
-        final page = AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          child: KeyedSubtree(key: ValueKey(location), child: child),
-        );
+        // `child` is the shell Navigator, and go_router keeps one GlobalKey on
+        // it for the life of the route. A keyed switcher would mount that key
+        // twice while the previous location animates out.
         if (wide) {
           return Scaffold(
             body: Row(
@@ -65,8 +81,8 @@ class AppShell extends StatelessWidget {
                 Expanded(
                   child: Column(
                     children: [
-                      _Bar(showMenu: false),
-                      Expanded(child: page),
+                      _Bar(showMenu: false, showAccount: showAccount),
+                      Expanded(child: child),
                     ],
                   ),
                 ),
@@ -75,7 +91,7 @@ class AppShell extends StatelessWidget {
           );
         }
         return Scaffold(
-          appBar: _Bar(showMenu: true).bar(context),
+          appBar: _Bar(showMenu: true, showAccount: showAccount).bar(context),
           drawer: NavigationDrawer(
             selectedIndex: _index,
             onDestinationSelected: (index) {
@@ -91,11 +107,11 @@ class AppShell extends StatelessWidget {
                 NavigationDrawerDestination(icon: Icon(item.icon), label: Text(item.label)),
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: OutlinedButton(onPressed: onSignOut, child: const Text('Log out')),
+                child: OutlinedButton(onPressed: onSignOut, child: Text(AppLocalizations.of(context).logOut)),
               ),
             ],
           ),
-          body: page,
+          body: child,
         );
       },
     );
@@ -103,11 +119,16 @@ class AppShell extends StatelessWidget {
 }
 
 class _Bar extends StatelessWidget implements PreferredSizeWidget {
-  const _Bar({required this.showMenu});
+  const _Bar({required this.showMenu, required this.showAccount});
 
   final bool showMenu;
+  final bool showAccount;
 
   AppBar bar(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final barColor = scheme.primary;
+    final onBar = scheme.onPrimary;
     return AppBar(
       automaticallyImplyLeading: showMenu,
       title: Row(
@@ -117,6 +138,41 @@ class _Bar extends StatelessWidget implements PreferredSizeWidget {
           const Text('18SEE'),
         ],
       ),
+      actions: [
+        if (showAccount)
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Material(
+              color: barColor,
+              shape: StadiumBorder(
+                side: BorderSide(color: Colors.black.withValues(alpha: 0.35)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: const Key('account-pill'),
+                onTap: () => context.go('/account'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.qr_code_2, size: 18, color: onBar),
+                      const SizedBox(width: 6),
+                      Text(
+                        l10n.accountPill,
+                        style: TextStyle(
+                          color: onBar,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

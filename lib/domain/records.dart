@@ -17,11 +17,7 @@ class RegistrationProfile {
     required this.registeringForPaper,
     required this.paperId,
     required this.paperTitle,
-    required this.bringingCompanion,
-    required this.companionName,
-    required this.companionRemarks,
     required this.photoPath,
-    required this.spousePhotoPath,
     required this.detailsVerified,
   });
 
@@ -40,17 +36,10 @@ class RegistrationProfile {
   final bool registeringForPaper;
   final String paperId;
   final String paperTitle;
-  final bool bringingCompanion;
-  final String companionName;
-  final String companionRemarks;
   final String? photoPath;
-  final String? spousePhotoPath;
   final bool detailsVerified;
 
-  bool get hasSpouse => bringingCompanion && companionName.trim().isNotEmpty;
-
-  String displayName(ScanPerson person) {
-    if (person == ScanPerson.spouse) return companionName.trim();
+  String get displayName {
     final badge = badgeName.trim();
     if (badge.isNotEmpty) return badge;
     return fullName.trim();
@@ -73,11 +62,7 @@ class RegistrationProfile {
       registeringForPaper: json['registering_for_paper'] == true,
       paperId: (json['paper_id'] as String?)?.trim() ?? '',
       paperTitle: (json['paper_title'] as String?)?.trim() ?? '',
-      bringingCompanion: json['bringing_companion'] == true,
-      companionName: (json['companion_name'] as String?)?.trim() ?? '',
-      companionRemarks: (json['companion_remarks'] as String?)?.trim() ?? '',
       photoPath: _blankToNull(json['photo_path'] as String?),
-      spousePhotoPath: _blankToNull(json['spouse_photo_path'] as String?),
       detailsVerified: json['details_verified'] == true,
     );
   }
@@ -192,6 +177,26 @@ class AttendanceScan {
       activity: ScanActivity.fromStorage(json['activity'] as String) ?? ScanActivity.onsiteRegistration,
       scannedAt: DateTime.parse(json['scanned_at'] as String).toLocal(),
       scannedBy: json['scanned_by'] as String,
+    );
+  }
+}
+
+class AppOrganiser {
+  const AppOrganiser({
+    required this.participantCode,
+    required this.email,
+    required this.canManageAdmins,
+  });
+
+  final String participantCode;
+  final String email;
+  final bool canManageAdmins;
+
+  factory AppOrganiser.fromJson(Map<String, dynamic> json) {
+    return AppOrganiser(
+      participantCode: (json['participant_code'] as String?)?.trim() ?? '',
+      email: (json['email'] as String?)?.trim() ?? '',
+      canManageAdmins: json['can_manage_admins'] == true,
     );
   }
 }
