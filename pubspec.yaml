@@ -76,6 +76,11 @@ flutter_launcher_icons:
   adaptive_icon_background: "#000000"
   adaptive_icon_foreground: assets/brand/iitr_logo.png
   remove_alpha_ios: true
+  web:
+    generate: true
+    image_path: assets/brand/iitr_logo.png
+    background_color: "#0B3A6A"
+    theme_color: "#0B3A6A"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
