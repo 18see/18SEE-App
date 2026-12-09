@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/records.dart';
+import '../../../core/contact_category_icon.dart';
 import '../../../core/page_body.dart';
 import '../../../core/post_composer.dart';
 import '../../../core/post_reader.dart';
@@ -88,7 +89,17 @@ class _InboxViewState extends State<InboxView> {
                             '${message.participantName} · ${message.participantCode}',
                             style: theme.textTheme.titleSmall,
                           ),
-                          Text(message.categoryLabel, style: theme.textTheme.labelMedium),
+                          Row(
+                            children: [
+                              Icon(
+                                contactCategoryIcon(message.category),
+                                size: 15,
+                                color: theme.colorScheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(message.categoryLabel, style: theme.textTheme.labelMedium),
+                            ],
+                          ),
                           const SizedBox(height: 8),
                           PostReader(
                             body: message.body,

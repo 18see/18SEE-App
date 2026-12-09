@@ -39,7 +39,11 @@ class ReminderScheduler {
     _ready = true;
   }
 
-  Future<void> reschedule(List<ProgrammeSession> sessions) async {
+  Future<void> reschedule(
+    List<ProgrammeSession> sessions, {
+    Set<String> starredIds = const {},
+  }) async {
+    if (kIsWeb) return;
     if (!_ready) {
       try {
         await init();
@@ -67,7 +71,7 @@ class ReminderScheduler {
         ),
         iOS: DarwinNotificationDetails(),
       );
-      final plan = planReminders(sessions, DateTime.now());
+      final plan = planReminders(sessions, DateTime.now(), starredIds: starredIds);
       debugPrint('Scheduled ${plan.length} reminders');
       for (final reminder in plan) {
         await _plugin.zonedSchedule(

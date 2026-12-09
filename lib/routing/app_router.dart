@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../data/auth_repository.dart';
 import '../data/conference_repository.dart';
+import '../data/notification_center.dart';
 import '../data/place_cache.dart';
 import '../data/reminder_scheduler.dart';
 import '../data/star_prefs.dart';
@@ -257,6 +258,7 @@ GoRouter buildRouter(SessionController session) {
 
 Widget _programme(BuildContext context, SessionController session, {required bool canStar}) {
   final repository = context.read<AppDependencies>().conference;
+  final notifications = Provider.of<NotificationCenter?>(context, listen: false);
   final registrationId = session.registrationId ?? '';
   final userId = session.userId ?? '';
   final starOwner = registrationId.isNotEmpty ? registrationId : (userId.isNotEmpty ? userId : 'local');
@@ -266,17 +268,24 @@ Widget _programme(BuildContext context, SessionController session, {required boo
       loadSessions: repository.publishedSessions,
       loadStarred: () async {
         final local = await stars.load();
-        if (!canStar || registrationId.isEmpty) return local;
+        if (!canStar || registrationId.isEmpty) {
+          notifications?.updateStarred(local);
+          return local;
+        }
         try {
           final remote = await repository.starredSessionIds(registrationId);
           await stars.replace(remote);
+          notifications?.updateStarred(remote);
           return remote;
         } catch (_) {
+          notifications?.updateStarred(local);
           return local;
         }
       },
       setStarred: (id, starred) async {
         await stars.setStarred(id, starred);
+        final updated = await stars.load();
+        notifications?.updateStarred(updated);
         if (registrationId.isEmpty) return;
         try {
           await repository.setSessionStar(registrationId: registrationId, sessionId: id, starred: starred);
@@ -284,8 +293,9 @@ Widget _programme(BuildContext context, SessionController session, {required boo
           // Keep the local bookmark on PWA/offline even if remote sync fails.
         }
       },
-      onLoaded: (sessions) {
-        ReminderScheduler.instance.reschedule(sessions);
+      onLoaded: (sessions) async {
+        final currentStars = await stars.load();
+        ReminderScheduler.instance.reschedule(sessions, starredIds: currentStars);
       },
     ),
     builder: (context, model) => ProgrammeView(viewModel: model, canStar: canStar),

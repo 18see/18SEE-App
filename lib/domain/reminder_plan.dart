@@ -14,24 +14,39 @@ bool isMealSession(ProgrammeSession session) {
   return text.contains('lunch') || text.contains('dinner') || text.contains('meal');
 }
 
-/// Local reminders 30 minutes before each future published session, including meals.
+/// Plans local reminders for future published sessions.
+/// Starred sessions get a prioritized 15-minute lead; meals and other sessions use [lead] (default 30 min).
 List<PlannedReminder> planReminders(
   List<ProgrammeSession> sessions,
   DateTime clock, {
   Duration lead = const Duration(minutes: 30),
+  Duration starredLead = const Duration(minutes: 15),
+  Set<String> starredIds = const {},
 }) {
   final now = clock.toUtc();
   final planned = <PlannedReminder>[];
   for (final session in sessions) {
     if (!session.published) continue;
-    final when = session.startsAt.toUtc().subtract(lead);
-    if (!when.isAfter(now)) continue;
+    final starred = starredIds.contains(session.id);
     final meal = isMealSession(session);
+    final effectiveLead = starred ? starredLead : lead;
+    final when = session.startsAt.toUtc().subtract(effectiveLead);
+    if (!when.isAfter(now)) continue;
+    final mins = effectiveLead.inMinutes;
+    final roomSuffix = session.room.isNotEmpty ? ' · ${session.room}' : '';
     planned.add(
       PlannedReminder(
         id: session.id.hashCode & 0x7fffffff,
-        title: meal ? 'Meal: ${session.title}' : session.title,
-        body: meal ? 'Starts in 30 minutes.' : 'Session starts in 30 minutes.',
+        title: starred
+            ? 'Starred: ${session.title}'
+            : meal
+                ? 'Meal: ${session.title}'
+                : session.title,
+        body: starred
+            ? 'Starts in $mins minutes$roomSuffix.'
+            : meal
+                ? 'Starts in $mins minutes.'
+                : 'Session starts in $mins minutes$roomSuffix.',
         when: when,
       ),
     );

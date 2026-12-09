@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'data/notification_center.dart';
 import 'l10n/app_localizations.dart';
 import 'l10n/widget_localizations.dart';
 import 'routing/app_router.dart';
@@ -22,9 +23,35 @@ class SeeApp extends StatefulWidget {
 
 class _SeeAppState extends State<SeeApp> {
   late final GoRouter _router = buildRouter(widget.session);
+  late final NotificationCenter _notifications = NotificationCenter(
+    repository: widget.dependencies.conference,
+    preferences: widget.locale.preferences,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(_syncNotifications);
+    _syncNotifications();
+  }
+
+  void _syncNotifications() {
+    final session = widget.session;
+    if (session.isSignedIn) {
+      _notifications.start(
+        registrationId: session.registrationId ?? '',
+        userId: session.userId ?? '',
+        isAdmin: session.isAdmin,
+      );
+    } else {
+      _notifications.stop();
+    }
+  }
 
   @override
   void dispose() {
+    widget.session.removeListener(_syncNotifications);
+    _notifications.dispose();
     _router.dispose();
     widget.session.dispose();
     widget.locale.dispose();
@@ -38,6 +65,7 @@ class _SeeAppState extends State<SeeApp> {
         Provider.value(value: widget.dependencies),
         ChangeNotifierProvider.value(value: widget.session),
         ChangeNotifierProvider.value(value: widget.locale),
+        ChangeNotifierProvider<NotificationCenter?>.value(value: _notifications),
       ],
       child: ListenableBuilder(
         listenable: widget.locale,

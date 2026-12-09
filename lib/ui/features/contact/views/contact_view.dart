@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../domain/records.dart';
+import '../../../core/contact_category_icon.dart';
 import '../../../core/page_body.dart';
 import '../../../core/post_composer.dart';
 import '../../../core/post_reader.dart';
@@ -55,7 +56,21 @@ class _ContactViewState extends State<ContactView> {
                 decoration: const InputDecoration(labelText: 'Category'),
                 items: [
                   for (final entry in TeamMessage.categories.entries)
-                    DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            contactCategoryIcon(entry.key),
+                            size: 18,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(entry.value),
+                        ],
+                      ),
+                    ),
                 ],
                 onChanged: model.sending ? null : (value) {
                   if (value != null) model.chooseCategory(value);
@@ -96,7 +111,17 @@ class _ContactViewState extends State<ContactView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(message.categoryLabel, style: theme.textTheme.labelLarge),
+                          Row(
+                            children: [
+                              Icon(
+                                contactCategoryIcon(message.category),
+                                size: 16,
+                                color: theme.colorScheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(message.categoryLabel, style: theme.textTheme.labelLarge),
+                            ],
+                          ),
                           const SizedBox(height: 4),
                           Text(format.format(message.createdAt), style: theme.textTheme.labelMedium),
                           const SizedBox(height: 8),
