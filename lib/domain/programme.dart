@@ -69,3 +69,73 @@ String kolkataDayLabel(String dayKey) {
   if (parsed == null) return dayKey;
   return DateFormat('d MMM').format(parsed);
 }
+
+class ProgrammeGroup {
+  const ProgrammeGroup({required this.sessions});
+
+  final List<ProgrammeSession> sessions;
+
+  bool get isGroup => sessions.length > 1;
+  ProgrammeSession get primary => sessions.first;
+  String get title => isGroup ? primary.track : primary.title;
+  DateTime get startsAt => primary.startsAt;
+  DateTime get endsAt => primary.endsAt;
+  String get dayKey => primary.dayKey;
+
+  List<String> get distinctRooms {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final s in sessions) {
+      if (s.room.isNotEmpty && seen.add(s.room)) {
+        result.add(s.room);
+      }
+    }
+    return result;
+  }
+
+  String get roomSummary => distinctRooms.join(' · ');
+}
+
+/// Groups consecutive sessions sharing the same (dayKey, startsAt, endsAt, track)
+/// when track is non-empty, preserving input order.
+List<ProgrammeGroup> groupProgrammeSessions(List<ProgrammeSession> sessions) {
+  final groups = <ProgrammeGroup>[];
+  var index = 0;
+  while (index < sessions.length) {
+    final first = sessions[index];
+    final bucket = <ProgrammeSession>[first];
+    if (first.track.isNotEmpty) {
+      while (index + 1 < sessions.length) {
+        final next = sessions[index + 1];
+        if (next.dayKey == first.dayKey &&
+            next.startsAt == first.startsAt &&
+            next.endsAt == first.endsAt &&
+            next.track == first.track) {
+          bucket.add(next);
+          index++;
+        } else {
+          break;
+        }
+      }
+    }
+    groups.add(ProgrammeGroup(sessions: bucket));
+    index++;
+  }
+  return groups;
+}
+
+/// Splits a prefixed title like `"PL 1 · Seismic Zonation..."` into
+/// `(code: "PL 1", title: "Seismic Zonation...")`.
+({String? code, String title}) splitSessionCode(String rawTitle) {
+  const separator = ' · ';
+  final cut = rawTitle.indexOf(separator);
+  if (cut <= 0 || cut > 24) {
+    return (code: null, title: rawTitle);
+  }
+  final prefix = rawTitle.substring(0, cut).trim();
+  final rest = rawTitle.substring(cut + separator.length).trim();
+  if (prefix.isEmpty || rest.isEmpty) {
+    return (code: null, title: rawTitle);
+  }
+  return (code: prefix, title: rest);
+}

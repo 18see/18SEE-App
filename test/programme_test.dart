@@ -181,4 +181,76 @@ void main() {
     expect(find.text('Talk 10'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('multi-part sessions collapse into a dropdown, allow starring subparts, and show detail sheet', (
+    tester,
+  ) async {
+    final start = DateTime.utc(2026, 12, 10, 6, 15);
+    final end = DateTime.utc(2026, 12, 10, 8, 15);
+    final model = ProgrammeViewModel(
+      loadSessions: () async => [
+        ProgrammeSession(
+          id: 'pl-1',
+          title: 'PL 1 · Seismic Zonation in Greece',
+          track: 'Plenary Session – I',
+          room: 'CBRI Auditorium',
+          startsAt: start,
+          endsAt: end,
+          dayKey: '2026-12-10',
+          sortOrder: 41,
+          published: true,
+          description: 'Prof. Kyriazis Pitilakis, Aristotle University',
+        ),
+        ProgrammeSession(
+          id: 'pl-2',
+          title: 'PL 2 · Earthquake Safety In India',
+          track: 'Plenary Session – I',
+          room: 'CBRI Auditorium',
+          startsAt: start,
+          endsAt: end,
+          dayKey: '2026-12-10',
+          sortOrder: 42,
+          published: true,
+          description: 'Prof. Pradeep Ramancharla, CSIR-CBRI',
+        ),
+      ],
+      loadStarred: () async => {},
+      setStarred: (id, starred) async {},
+      clock: () => DateTime.utc(2026, 12, 10, 5),
+    );
+    await tester.pumpWidget(localized(ProgrammeView(viewModel: model)));
+    await tester.pumpAndSettle();
+
+    // Collapsed by default: group header visible, subparts hidden.
+    expect(find.text('Plenary Session – I'), findsOneWidget);
+    expect(find.text('2 sessions'), findsOneWidget);
+    expect(find.text('Seismic Zonation in Greece'), findsNothing);
+
+    // Expand group.
+    await tester.tap(find.byKey(const Key('group-pl-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('PL 1'), findsOneWidget);
+    expect(find.text('Seismic Zonation in Greece'), findsOneWidget);
+    expect(find.text('PL 2'), findsOneWidget);
+
+    // Tap subpart row to open detail sheet with speaker description.
+    await tester.tap(find.text('Seismic Zonation in Greece'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prof. Kyriazis Pitilakis, Aristotle University'), findsOneWidget);
+
+    // Close sheet.
+    Navigator.of(tester.element(find.text('Prof. Kyriazis Pitilakis, Aristotle University'))).pop();
+    await tester.pumpAndSettle();
+
+    // Star PL 1 and switch to My day: should appear directly without needing to expand.
+    await tester.tap(find.byKey(const Key('star-pl-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 starred'), findsOneWidget);
+
+    await tester.tap(find.text('My day'));
+    await tester.pumpAndSettle();
+    expect(find.text('Seismic Zonation in Greece'), findsOneWidget);
+    expect(find.text('Earthquake Safety In India'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
