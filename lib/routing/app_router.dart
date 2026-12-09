@@ -200,7 +200,7 @@ GoRouter buildRouter(SessionController session) {
           ),
           GoRoute(
             path: '/admin/programme',
-            builder: (context, state) => _programme(context, session, canStar: false),
+            builder: (context, state) => _programme(context, session, canStar: true),
           ),
           GoRoute(
             path: '/admin/announcements',
@@ -258,7 +258,9 @@ GoRouter buildRouter(SessionController session) {
 Widget _programme(BuildContext context, SessionController session, {required bool canStar}) {
   final repository = context.read<AppDependencies>().conference;
   final registrationId = session.registrationId ?? '';
-  final stars = StarPrefs(context.read<LocaleController>().preferences, registrationId: registrationId);
+  final userId = session.userId ?? '';
+  final starOwner = registrationId.isNotEmpty ? registrationId : (userId.isNotEmpty ? userId : 'local');
+  final stars = StarPrefs(context.read<LocaleController>().preferences, registrationId: starOwner);
   return OwnedNotifier(
     create: () => ProgrammeViewModel(
       loadSessions: repository.publishedSessions,
@@ -276,7 +278,11 @@ Widget _programme(BuildContext context, SessionController session, {required boo
       setStarred: (id, starred) async {
         await stars.setStarred(id, starred);
         if (registrationId.isEmpty) return;
-        await repository.setSessionStar(registrationId: registrationId, sessionId: id, starred: starred);
+        try {
+          await repository.setSessionStar(registrationId: registrationId, sessionId: id, starred: starred);
+        } catch (_) {
+          // Keep the local bookmark on PWA/offline even if remote sync fails.
+        }
       },
       onLoaded: (sessions) {
         ReminderScheduler.instance.reschedule(sessions);

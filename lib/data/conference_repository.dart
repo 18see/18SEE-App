@@ -383,10 +383,14 @@ class ConferenceRepository {
   }) async {
     if (registrationId == null || registrationId.isEmpty) return;
     if (starred) {
-      await _client.from('session_stars').upsert({
-        'registration_id': registrationId,
-        'session_id': sessionId,
-      });
+      await _client.from('session_stars').upsert(
+        {
+          'registration_id': registrationId,
+          'session_id': sessionId,
+        },
+        onConflict: 'registration_id,session_id',
+        ignoreDuplicates: true,
+      );
     } else {
       await _client.from('session_stars').delete().eq('registration_id', registrationId).eq('session_id', sessionId);
     }

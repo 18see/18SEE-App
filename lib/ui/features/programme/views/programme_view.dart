@@ -199,6 +199,8 @@ class _SessionCard extends StatelessWidget {
                     key: Key('star-${session.id}'),
                     tooltip: starred ? l10n.unstarSession : l10n.starSession,
                     onPressed: onStar,
+                    visualDensity: VisualDensity.compact,
+                    color: starred ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
                     icon: Icon(starred ? Icons.star : Icons.star_border),
                   ),
               ],
@@ -207,8 +209,17 @@ class _SessionCard extends StatelessWidget {
             Text(kolkataTimeRange(session.startsAt, session.endsAt)),
             if (session.room.isNotEmpty)
               Text('${l10n.roomLabel}: ${session.room}', style: theme.textTheme.bodyMedium),
-            if (session.track.isNotEmpty)
-              Text(session.track, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            if (session.description.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                session.description,
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+            if (session.track.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(session.track, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary)),
+            ],
           ],
         ),
       ),
