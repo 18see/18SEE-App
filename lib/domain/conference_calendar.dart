@@ -1,14 +1,100 @@
-enum ScanActivity {
-  onsiteRegistration('onsite_registration', 'On-site registration'),
-  day0('day0', 'Day 0'),
+enum ScanDayGroup {
+  physical('physical', 'Physical registration'),
   day1('day1', 'Day 1'),
   day2('day2', 'Day 2'),
   day3('day3', 'Day 3');
 
-  const ScanActivity(this.storageValue, this.label);
+  const ScanDayGroup(this.key, this.label);
+
+  final String key;
+  final String label;
+
+  List<ScanActivity> get activities => [
+        for (final activity in ScanActivity.values)
+          if (activity.dayGroup == this) activity,
+      ];
+}
+
+enum ScanActivity {
+  onsiteRegistration(
+    'onsite_registration',
+    'Physical registration',
+    shortLabel: 'Physical registration',
+    dayGroup: ScanDayGroup.physical,
+    timeWindow: 'Anytime',
+  ),
+  day1Breakfast(
+    'day1_breakfast',
+    'Day 1 · Breakfast',
+    shortLabel: 'Breakfast',
+    dayGroup: ScanDayGroup.day1,
+    timeWindow: '7:30–9:00 AM',
+  ),
+  day1Lunch(
+    'day1_lunch',
+    'Day 1 · Lunch',
+    shortLabel: 'Lunch',
+    dayGroup: ScanDayGroup.day1,
+    timeWindow: '1:45–2:45 PM',
+  ),
+  day1Dinner(
+    'day1_dinner',
+    'Day 1 · Dinner',
+    shortLabel: 'Dinner',
+    dayGroup: ScanDayGroup.day1,
+    timeWindow: '8:00–10:00 PM',
+  ),
+  day2Breakfast(
+    'day2_breakfast',
+    'Day 2 · Breakfast',
+    shortLabel: 'Breakfast',
+    dayGroup: ScanDayGroup.day2,
+    timeWindow: '8:00–8:45 AM',
+  ),
+  day2Lunch(
+    'day2_lunch',
+    'Day 2 · Lunch',
+    shortLabel: 'Lunch',
+    dayGroup: ScanDayGroup.day2,
+    timeWindow: '1:00–2:00 PM',
+  ),
+  day2Dinner(
+    'day2_dinner',
+    'Day 2 · Banquet Dinner',
+    shortLabel: 'Banquet Dinner',
+    dayGroup: ScanDayGroup.day2,
+    timeWindow: '8:00–10:00 PM',
+  ),
+  day3Breakfast(
+    'day3_breakfast',
+    'Day 3 · Breakfast',
+    shortLabel: 'Breakfast',
+    dayGroup: ScanDayGroup.day3,
+    timeWindow: '8:00–8:45 AM',
+  ),
+  day3Lunch(
+    'day3_lunch',
+    'Day 3 · Lunch',
+    shortLabel: 'Lunch',
+    dayGroup: ScanDayGroup.day3,
+    timeWindow: '1:00–2:00 PM',
+  );
+
+  const ScanActivity(
+    this.storageValue,
+    this.label, {
+    required this.shortLabel,
+    required this.dayGroup,
+    required this.timeWindow,
+  });
 
   final String storageValue;
   final String label;
+  final String shortLabel;
+  final ScanDayGroup dayGroup;
+  final String timeWindow;
+
+  bool get isMeal => dayGroup != ScanDayGroup.physical;
 
   static ScanActivity? fromStorage(String value) {
     for (final activity in ScanActivity.values) {
@@ -34,7 +120,8 @@ enum ScanPerson {
   }
 }
 
-/// Symposium days in Asia/Kolkata: 9–12 December 2026 (Day 0 through Day 3).
+/// Symposium days in Asia/Kolkata: 10–12 December 2026 (Day 1 through Day 3).
+/// Physical registration is open anytime.
 class ConferenceCalendar {
   static const kolkataOffset = Duration(hours: 5, minutes: 30);
   static final day0 = DateTime(2026, 12, 9);
@@ -54,21 +141,24 @@ class ConferenceCalendar {
         _sameDay(date, day3);
   }
 
-  static bool isEnabled(ScanActivity activity, DateTime instant, {required bool preview}) {
+  static bool isDayGroupEnabled(ScanDayGroup group, DateTime instant, {required bool preview}) {
+    if (group == ScanDayGroup.physical) return true;
     if (preview) return true;
     final date = kolkataDate(instant);
-    switch (activity) {
-      case ScanActivity.onsiteRegistration:
-        return isConferenceDay(date);
-      case ScanActivity.day0:
-        return _sameDay(date, day0);
-      case ScanActivity.day1:
+    switch (group) {
+      case ScanDayGroup.physical:
+        return true;
+      case ScanDayGroup.day1:
         return _sameDay(date, day1);
-      case ScanActivity.day2:
+      case ScanDayGroup.day2:
         return _sameDay(date, day2);
-      case ScanActivity.day3:
+      case ScanDayGroup.day3:
         return _sameDay(date, day3);
     }
+  }
+
+  static bool isEnabled(ScanActivity activity, DateTime instant, {required bool preview}) {
+    return isDayGroupEnabled(activity.dayGroup, instant, preview: preview);
   }
 
   static bool _sameDay(DateTime left, DateTime right) {

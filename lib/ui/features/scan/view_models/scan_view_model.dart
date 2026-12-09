@@ -77,7 +77,13 @@ class ScanViewModel extends ChangeNotifier {
     alert = null;
     notifyListeners();
     final current = profile;
-    if (current != null) _loadMarks(current.id);
+    if (current != null) {
+      _loadMarks(current.id).then((_) {
+        final existing = marks[ScanPerson.participant];
+        alert = existing == null ? null : _alert(current, existing);
+        notifyListeners();
+      });
+    }
   }
 
   /// Returns true when the server accepted the scan text (or calendar blocked it).
@@ -192,6 +198,9 @@ class ScanViewModel extends ChangeNotifier {
 
   String _alert(RegistrationProfile person, AttendanceScan scan) {
     final who = organiserNames[scan.scannedBy] ?? 'an organiser';
-    return '${person.displayName} was already scanned at ${_time.format(scan.scannedAt)} by $who.';
+    if (activity.isMeal) {
+      return '${person.displayName} already used this QR for ${activity.label} at ${_time.format(scan.scannedAt)} (scanned by $who).';
+    }
+    return '${person.displayName} was already physically registered at ${_time.format(scan.scannedAt)} by $who.';
   }
 }

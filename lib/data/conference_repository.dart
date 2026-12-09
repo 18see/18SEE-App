@@ -329,12 +329,13 @@ class ConferenceRepository {
     required String organiserId,
   }) async {
     try {
-      final response = await _client.functions.invoke('attendance-record', body: {
-        'registration_id': registrationId,
-        'person': person.storageValue,
-        'activity': activity.storageValue,
-      });
-      final data = response.data;
+      final data = await _client.rpc(
+        'record_attendance_scan',
+        params: {
+          'p_registration_id': registrationId,
+          'p_activity': activity.storageValue,
+        },
+      );
       if (data is Map && data['scan'] is Map) {
         return ScanWriteResult(
           scan: AttendanceScan.fromJson(Map<String, dynamic>.from(data['scan'] as Map)),
@@ -342,36 +343,13 @@ class ConferenceRepository {
           counts: _countMap(data['countsByActivity']),
         );
       }
-    } on FunctionException catch (error) {
-      if (error.status != 404) {
-        final details = error.details;
-        if (details is Map && details['error'] is String) throw AppFailure(details['error'] as String);
-        throw AppFailure('The scan could not be saved.');
-      }
-    }
-    try {
-      final inserted = await _client
-          .from('attendance_scans')
-          .insert({
-            'registration_id': registrationId,
-            'person': person.storageValue,
-            'activity': activity.storageValue,
-            'scanned_by': organiserId,
-          })
-          .select('id, registration_id, person, activity, scanned_at, scanned_by')
-          .single();
-      return ScanWriteResult(scan: AttendanceScan.fromJson(inserted), alreadyRecorded: false);
     } on PostgrestException catch (error) {
-      if (error.code != '23505') rethrow;
-      final existing = await _client
-          .from('attendance_scans')
-          .select('id, registration_id, person, activity, scanned_at, scanned_by')
-          .eq('registration_id', registrationId)
-          .eq('person', person.storageValue)
-          .eq('activity', activity.storageValue)
-          .single();
-      return ScanWriteResult(scan: AttendanceScan.fromJson(existing), alreadyRecorded: true);
+      if (error.message.isNotEmpty) {
+        throw AppFailure(error.message);
+      }
+      throw AppFailure('The scan could not be saved.');
     }
+    throw AppFailure('The scan could not be saved.');
   }
 
   Future<Map<String, int>> attendanceCounts() async {

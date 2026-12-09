@@ -62,7 +62,21 @@ Deno.serve(async (req) => {
   if (!registrationId || person !== "participant") {
     return json(400, { error: "The scan could not be read." });
   }
-  if (!["onsite_registration", "day0", "day1", "day2", "day3"].includes(activity)) {
+  if (![
+    "onsite_registration",
+    "day0",
+    "day1",
+    "day2",
+    "day3",
+    "day1_breakfast",
+    "day1_lunch",
+    "day1_dinner",
+    "day2_breakfast",
+    "day2_lunch",
+    "day2_dinner",
+    "day3_breakfast",
+    "day3_lunch",
+  ].includes(activity)) {
     return json(400, { error: "The scan could not be read." });
   }
 

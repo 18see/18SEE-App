@@ -24,10 +24,25 @@ class CapacityView extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
-              Text(l10n.infoCapacity, style: Theme.of(context).textTheme.headlineSmall),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(l10n.infoCapacity, style: Theme.of(context).textTheme.headlineSmall),
+                  ),
+                  IconButton(
+                    tooltip: 'Refresh',
+                    onPressed: model.loading ? null : model.load,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               const _Legend(),
               const SizedBox(height: 12),
+              if (model.items.any((row) => !row.unset)) ...[
+                _TotalSummaryCard(items: model.items),
+                const SizedBox(height: 12),
+              ],
               for (final row in model.items) ...[
                 _CapacityCard(row: row),
                 const SizedBox(height: 12),
@@ -72,6 +87,57 @@ class _Swatch extends StatelessWidget {
         const SizedBox(width: 6),
         Text(label),
       ],
+    );
+  }
+}
+
+class _TotalSummaryCard extends StatelessWidget {
+  const _TotalSummaryCard({required this.items});
+
+  final List<CapacityRow> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    var totalExpected = 0;
+    var totalCheckedIn = 0;
+    for (final row in items) {
+      if (row.unset) continue;
+      totalExpected += row.capacity;
+      totalCheckedIn += row.registered;
+    }
+    final remaining = (totalExpected - totalCheckedIn).clamp(0, totalExpected);
+    return Card(
+      color: theme.colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Physical registration overall: $totalCheckedIn / $totalExpected',
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                height: 18,
+                child: Row(
+                  children: [
+                    if (totalCheckedIn > 0)
+                      Expanded(flex: totalCheckedIn, child: const ColoredBox(color: _CapacityCard.registeredColor)),
+                    if (remaining > 0)
+                      Expanded(flex: remaining, child: const ColoredBox(color: _CapacityCard.remainingColor)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('Pending physical check-in: $remaining', style: theme.textTheme.bodySmall),
+          ],
+        ),
+      ),
     );
   }
 }

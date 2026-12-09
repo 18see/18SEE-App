@@ -64,29 +64,38 @@ class _ScanViewState extends State<ScanView> {
                 builder: (context, _) {
                   final counts = model.countsBoard.counts;
                   final updated = model.countsBoard.updatedAt;
-                  if (counts.isEmpty && updated == null) return const SizedBox.shrink();
                   final format = DateFormat('h:mm a');
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final activity in ScanActivity.values)
-                          Chip(
-                            label: Text('${activity.label}: ${counts[activity.storageValue] ?? 0}'),
+                  final dayCounts = model.activity.dayGroup == ScanDayGroup.physical
+                      ? const [ScanActivity.onsiteRegistration]
+                      : [ScanActivity.onsiteRegistration, ...model.activity.dayGroup.activities];
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (counts.isNotEmpty || updated != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final act in dayCounts)
+                                Chip(
+                                  label: Text('${act.label}: ${counts[act.storageValue] ?? 0}'),
+                                ),
+                              if (updated != null) Chip(label: Text('Updated ${format.format(updated)}')),
+                            ],
                           ),
-                        if (updated != null) Chip(label: Text('Updated ${format.format(updated)}')),
-                      ],
-                    ),
+                        ),
+                      AttendanceDayBar(
+                        now: model.now,
+                        preview: model.preview,
+                        selected: model.activity,
+                        counts: counts,
+                        onSelected: model.chooseActivity,
+                      ),
+                    ],
                   );
                 },
-              ),
-              AttendanceDayBar(
-                now: model.now,
-                preview: model.preview,
-                selected: model.activity,
-                onSelected: model.chooseActivity,
               ),
               if (widget.canPreview) ...[
                 const SizedBox(height: 8),
@@ -142,6 +151,8 @@ class _ScanViewState extends State<ScanView> {
                   code: model.profile!.participantCode,
                   affiliation: model.profile!.affiliation,
                   category: model.profile!.category,
+                  activity: model.activity,
+                  foodPreference: model.profile!.foodPreference,
                   participant: participant,
                   alert: model.alert,
                   onMark: model.mark,
