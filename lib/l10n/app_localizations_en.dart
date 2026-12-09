@@ -48,6 +48,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shellFind => 'Find';
 
   @override
+  String get shellExtraBadges => 'Extra badges';
+
+  @override
   String get shellMessages => 'Messages';
 
   @override

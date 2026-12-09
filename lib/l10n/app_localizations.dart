@@ -168,6 +168,12 @@ abstract class AppLocalizations {
   /// **'Find'**
   String get shellFind;
 
+  /// No description provided for @shellExtraBadges.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra badges'**
+  String get shellExtraBadges;
+
   /// No description provided for @shellMessages.
   ///
   /// In en, this message translates to:

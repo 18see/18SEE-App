@@ -595,6 +595,142 @@ class ConferenceRepository {
     final rows = await _client.from('registrations').select(_registrationColumns).inFilter('id', unique);
     return {for (final row in rows) row['id'] as String: RegistrationProfile.fromJson(row)};
   }
+
+  Future<List<ExtraBadgeRequest>> extraBadgeRequests() async {
+    final rows = await _client
+        .from('extra_badge_requests')
+        .select(
+          'id, full_name, badge_name, email, mobile, designation, department, affiliation, country, food_preference, status, assigned_registration_id, assigned_participant_code, assigned_at, created_at',
+        )
+        .order('created_at', ascending: false);
+    return [for (final row in rows) ExtraBadgeRequest.fromJson(row)];
+  }
+
+  Future<List<AvailableExtraBadge>> availableExtraBadges() async {
+    final rows = await _client
+        .from('registrations')
+        .select('id, participant_code, category')
+        .eq('affiliation', 'Extra')
+        .eq('details_verified', false)
+        .or('email.is.null,email.eq.')
+        .order('participant_code', ascending: true);
+    return [for (final row in rows) AvailableExtraBadge.fromJson(row)];
+  }
+
+  Future<AssignedExtraBadgeResult> assignExtraBadge({
+    required String requestId,
+    required String registrationId,
+  }) async {
+    try {
+      final data = await _client.rpc(
+        'assign_extra_badge',
+        params: {
+          'p_request_id': requestId,
+          'p_registration_id': registrationId,
+        },
+      );
+      if (data is Map) {
+        return AssignedExtraBadgeResult(
+          participantCode: (data['participant_code'] as String?)?.trim() ?? '',
+          fullName: (data['full_name'] as String?)?.trim() ?? '',
+          category: (data['category'] as String?)?.trim() ?? '',
+        );
+      }
+    } on PostgrestException catch (error) {
+      throw AppFailure(error.message.isNotEmpty ? error.message : 'Could not assign the extra badge.');
+    }
+    throw AppFailure('Could not assign the extra badge.');
+  }
+}
+
+class ExtraBadgeRequest {
+  const ExtraBadgeRequest({
+    required this.id,
+    required this.fullName,
+    required this.badgeName,
+    required this.email,
+    required this.mobile,
+    required this.designation,
+    required this.department,
+    required this.affiliation,
+    required this.country,
+    required this.foodPreference,
+    required this.status,
+    required this.createdAt,
+    this.assignedRegistrationId,
+    this.assignedParticipantCode,
+    this.assignedAt,
+  });
+
+  final String id;
+  final String fullName;
+  final String badgeName;
+  final String email;
+  final String mobile;
+  final String designation;
+  final String department;
+  final String affiliation;
+  final String country;
+  final String foodPreference;
+  final String status;
+  final DateTime createdAt;
+  final String? assignedRegistrationId;
+  final String? assignedParticipantCode;
+  final DateTime? assignedAt;
+
+  bool get isAssigned => status == 'assigned';
+
+  factory ExtraBadgeRequest.fromJson(Map<String, dynamic> json) {
+    return ExtraBadgeRequest(
+      id: json['id'] as String,
+      fullName: (json['full_name'] as String?)?.trim() ?? '',
+      badgeName: (json['badge_name'] as String?)?.trim() ?? '',
+      email: (json['email'] as String?)?.trim() ?? '',
+      mobile: (json['mobile'] as String?)?.trim() ?? '',
+      designation: (json['designation'] as String?)?.trim() ?? '',
+      department: (json['department'] as String?)?.trim() ?? '',
+      affiliation: (json['affiliation'] as String?)?.trim() ?? '',
+      country: (json['country'] as String?)?.trim() ?? '',
+      foodPreference: (json['food_preference'] as String?)?.trim() ?? '',
+      status: (json['status'] as String?)?.trim() ?? 'pending',
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime.now(),
+      assignedRegistrationId: json['assigned_registration_id'] as String?,
+      assignedParticipantCode: (json['assigned_participant_code'] as String?)?.trim(),
+      assignedAt: DateTime.tryParse(json['assigned_at'] as String? ?? ''),
+    );
+  }
+}
+
+class AvailableExtraBadge {
+  const AvailableExtraBadge({
+    required this.id,
+    required this.participantCode,
+    required this.category,
+  });
+
+  final String id;
+  final String participantCode;
+  final String category;
+
+  factory AvailableExtraBadge.fromJson(Map<String, dynamic> json) {
+    return AvailableExtraBadge(
+      id: json['id'] as String,
+      participantCode: (json['participant_code'] as String?)?.trim() ?? '',
+      category: (json['category'] as String?)?.trim() ?? '',
+    );
+  }
+}
+
+class AssignedExtraBadgeResult {
+  const AssignedExtraBadgeResult({
+    required this.participantCode,
+    required this.fullName,
+    required this.category,
+  });
+
+  final String participantCode;
+  final String fullName;
+  final String category;
 }
 
 class ScanWriteResult {

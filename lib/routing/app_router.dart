@@ -34,6 +34,8 @@ import '../ui/features/contact/view_models/contact_view_model.dart';
 import '../ui/features/contact/views/contact_view.dart';
 import '../ui/features/inbox/view_models/inbox_view_model.dart';
 import '../ui/features/inbox/views/inbox_view.dart';
+import '../ui/features/extra_badges/view_models/extra_badges_view_model.dart';
+import '../ui/features/extra_badges/views/extra_badges_view.dart';
 import '../ui/features/find/view_models/find_view_model.dart';
 import '../ui/features/find/views/find_view.dart';
 import '../ui/features/organisers/view_models/organisers_view_model.dart';
@@ -83,6 +85,11 @@ GoRouter buildRouter(SessionController session) {
               ? [
                   ShellDestination(path: '/admin/scan', label: l10n.shellScan, icon: Icons.qr_code_scanner),
                   ShellDestination(path: '/admin/find', label: l10n.shellFind, icon: Icons.person_search_outlined),
+                  ShellDestination(
+                    path: '/admin/extra-badges',
+                    label: l10n.shellExtraBadges,
+                    icon: Icons.assignment_ind_outlined,
+                  ),
                   ShellDestination(path: '/admin/programme', label: l10n.shellProgramme, icon: Icons.event_note_outlined),
                   ShellDestination(path: '/admin/announcements', label: l10n.shellAnnouncements, icon: Icons.campaign_outlined),
                   ShellDestination(path: '/admin/post', label: l10n.shellPost, icon: Icons.edit_note_outlined),
@@ -197,6 +204,13 @@ GoRouter buildRouter(SessionController session) {
             builder: (context, state) => OwnedNotifier(
               create: () => FindViewModel(context.read<AppDependencies>().conference),
               builder: (context, model) => FindView(viewModel: model),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/extra-badges',
+            builder: (context, state) => OwnedNotifier(
+              create: () => ExtraBadgesViewModel(context.read<AppDependencies>().conference),
+              builder: (context, model) => ExtraBadgesView(viewModel: model),
             ),
           ),
           GoRoute(
