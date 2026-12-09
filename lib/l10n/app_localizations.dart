@@ -141,7 +141,7 @@ abstract class AppLocalizations {
   /// No description provided for @shellContact.
   ///
   /// In en, this message translates to:
-  /// **'Contact'**
+  /// **'Contact Us'**
   String get shellContact;
 
   /// No description provided for @shellAccount.

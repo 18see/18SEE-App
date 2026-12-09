@@ -33,7 +33,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shellMedical => 'Medical';
 
   @override
-  String get shellContact => 'Contact';
+  String get shellContact => 'Contact Us';
 
   @override
   String get shellAccount => 'My account';
