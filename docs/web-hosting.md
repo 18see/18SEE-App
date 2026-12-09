@@ -16,7 +16,10 @@ Workflow: [`.github/workflows/deploy-web.yml`](../.github/workflows/deploy-web.y
 
    **https://darshancode2005.github.io/18SEE-App/**
 
-The workflow builds with `--base-href "/18SEE-App/"` so assets resolve under that path. It also copies `index.html` to `404.html` so path-based routes (GoRouter + `usePathUrlStrategy`) still load the app on refresh.
+The workflow builds with `--base-href "/18SEE-App/"` so assets resolve under that path. It also:
+- disables the legacy Flutter service worker (`--pwa-strategy=none`), stamps `--build-number` per CI run, and cache-busts `flutter_bootstrap.js`, `update_check.js`, and `main.dart.js` so reopening the PWA loads the latest build;
+- ships `web/update_check.js`, which checks `version.json` on resume/focus and every 5 minutes and shows a **"New version of 18SEE is available — Refresh"** banner when a newer deploy is live;
+- copies `index.html` to `404.html` so path-based routes (GoRouter + `usePathUrlStrategy`) still load the app on refresh.
 
 ### Manual re-deploy
 

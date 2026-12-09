@@ -12,7 +12,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => '18SEE';
+  String get appTitle => '18SEE-2026';
 
   @override
   String get logOut => 'Log out';

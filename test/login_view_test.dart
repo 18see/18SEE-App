@@ -86,7 +86,7 @@ void main() {
     await tester.pumpWidget(localized(LoginView(viewModel: model())));
     await tester.pumpAndSettle();
 
-    expect(find.text('18SEE'), findsOneWidget);
+    expect(find.text('18SEE-2026'), findsOneWidget);
     expect(
       find.text('Enter the registration number from your confirmation, for example 18SEE-4821.'),
       findsNothing,
