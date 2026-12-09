@@ -95,6 +95,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/iitr_logo.png
+    - assets/maps/iitr_campus_map.jpg
 
   # To add assets to your application, add an assets section, like this:
   # assets:

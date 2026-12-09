@@ -43,6 +43,12 @@ void main() {
     await model.load();
     await tester.pumpWidget(localized(CampusView(model: model, onOpen: (url) async => opened.add(url))));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('campus-map-card')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('campus-map-card')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('campus-map-viewer')), findsOneWidget);
+    Navigator.of(tester.element(find.byKey(const Key('campus-map-viewer')))).pop();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Department of Earthquake Engineering'));
     expect(opened, ['https://maps.example/venue']);
   });

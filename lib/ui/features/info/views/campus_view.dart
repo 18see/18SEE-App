@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/content.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../core/campus_map_card.dart';
 import '../content_scaffold.dart';
 
 class CampusView extends StatelessWidget {
@@ -27,6 +28,8 @@ class CampusView extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               Text(l10n.campusTitle, style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 12),
+              const CampusMapCard(),
               const SizedBox(height: 12),
               for (final place in places)
                 Card(

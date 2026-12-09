@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/campus_map_card.dart';
 import '../../../core/page_body.dart';
 import '../../../core/post_reader.dart';
 import '../view_models/announcements_view_model.dart';
@@ -33,33 +34,38 @@ class _AnnouncementsViewState extends State<AnnouncementsView> {
         if (model.error != null) {
           return Center(child: Text(model.error!));
         }
-        if (model.items.isEmpty) {
-          return const Center(child: Text('No announcements yet.'));
-        }
         return RefreshIndicator(
           onRefresh: model.load,
           child: PageBody(
-            child: ListView.separated(
+            child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              itemCount: model.items.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final item = model.items[index];
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: PostReader(
-                      title: item.title,
-                      meta: format.format(item.createdAt),
-                      body: item.body,
-                      imageUrls: [
-                        for (final path in item.imagePaths)
-                          if (model.photoUrls[path] != null) model.photoUrls[path]!,
-                      ],
+              children: [
+                const CampusMapCard(pinnedLabel: true),
+                const SizedBox(height: 12),
+                if (model.items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Text('No announcements yet.', textAlign: TextAlign.center),
+                  )
+                else
+                  for (final item in model.items) ...[
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: PostReader(
+                          title: item.title,
+                          meta: format.format(item.createdAt),
+                          body: item.body,
+                          imageUrls: [
+                            for (final path in item.imagePaths)
+                              if (model.photoUrls[path] != null) model.photoUrls[path]!,
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                );
-              },
+                    const SizedBox(height: 12),
+                  ],
+              ],
             ),
           ),
         );
