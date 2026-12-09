@@ -44,8 +44,7 @@ class ConferenceRepository {
   /// Resolves camera/typed text on the server (18SEE-XXXX or bare XXXX).
   Future<({RegistrationProfile profile, String code})> lookupScanRaw(String raw) async {
     try {
-      final response = await _client.functions.invoke('scan-lookup', body: {'raw': raw});
-      final data = response.data;
+      final data = await _client.rpc('lookup_registration_scan', params: {'p_raw': raw});
       if (data is Map && data['registration'] is Map) {
         final profile = RegistrationProfile.fromJson(Map<String, dynamic>.from(data['registration'] as Map));
         final code = data['code'] is String && (data['code'] as String).isNotEmpty
@@ -53,9 +52,8 @@ class ConferenceRepository {
             : profile.participantCode;
         return (profile: profile, code: code);
       }
-    } on FunctionException catch (error) {
-      final details = error.details;
-      if (details is Map && details['error'] is String) throw AppFailure(details['error'] as String);
+    } on PostgrestException catch (error) {
+      if (error.message.isNotEmpty) throw AppFailure(error.message);
       throw AppFailure('The registration could not be opened.');
     }
     throw AppFailure('That registration number was not recognised.');

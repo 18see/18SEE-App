@@ -102,8 +102,11 @@ Deno.serve(async (req) => {
     .eq("participant_code", code)
     .maybeSingle();
 
-  if (!row || row.details_verified !== true) {
+  if (!row) {
     return json(404, { error: "That registration number was not recognised." });
+  }
+  if (String(row.affiliation ?? "").trim() === "Extra" && row.details_verified !== true) {
+    return json(404, { error: "This Extra badge has not been assigned yet." });
   }
 
   return json(200, { registration: row, code });
