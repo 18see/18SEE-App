@@ -41,6 +41,7 @@ jobs:
           V="${{ github.run_number }}"
           sed -i "s|flutter_bootstrap.js|flutter_bootstrap.js?v=${V}|g" build/web/index.html
           sed -i "s|update_check.js|update_check.js?v=${V}|g" build/web/index.html
+          sed -i "s|install_prompt.js|install_prompt.js?v=${V}|g" build/web/index.html
           sed -i "s|main.dart.js|main.dart.js?v=${V}|g" build/web/flutter_bootstrap.js
 
       # Path URL strategy needs a 404 fallback so deep links load index.html.
