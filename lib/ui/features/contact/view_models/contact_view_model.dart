@@ -22,7 +22,11 @@ class ContactViewModel extends ChangeNotifier {
     try {
       messages = await _repository.messagesFor(registrationId, all: false);
       photoUrls = await _repository.signedPostUrls([
-        for (final message in messages) ...[message.imagePath, message.responseImagePath],
+        for (final message in messages) ...[
+          message.imagePath,
+          message.responseImagePath,
+          for (final reply in message.replies) reply.imagePath,
+        ],
       ]);
       error = null;
     } catch (_) {

@@ -119,7 +119,17 @@ class _ContactViewState extends State<ContactView> {
                                 color: theme.colorScheme.primary,
                               ),
                               const SizedBox(width: 6),
-                              Text(message.categoryLabel, style: theme.textTheme.labelLarge),
+                              Expanded(
+                                child: Text(message.categoryLabel, style: theme.textTheme.labelLarge),
+                              ),
+                              Chip(
+                                label: Text(message.isResolved ? 'Resolved' : 'Open'),
+                                visualDensity: VisualDensity.compact,
+                                side: BorderSide.none,
+                                backgroundColor: message.isResolved
+                                    ? theme.colorScheme.secondaryContainer
+                                    : theme.colorScheme.primaryContainer,
+                              ),
                             ],
                           ),
                           const SizedBox(height: 4),
@@ -132,7 +142,47 @@ class _ContactViewState extends State<ContactView> {
                                 model.photoUrls[message.imagePath]!,
                             ],
                           ),
-                          if (message.response != null || message.responseImagePath != null) ...[
+                          if (message.replies.isNotEmpty) ...[
+                            const Divider(height: 24),
+                            Text(
+                              message.replies.length == 1
+                                  ? 'Reply from the team'
+                                  : 'Replies from the team (${message.replies.length})',
+                              style: theme.textTheme.labelLarge,
+                            ),
+                            const SizedBox(height: 8),
+                            for (final reply in message.replies) ...[
+                              Container(
+                                width: double.infinity,
+                                margin: const EdgeInsets.only(bottom: 8),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${reply.authorName} · ${format.format(reply.createdAt)}',
+                                      style: theme.textTheme.labelMedium?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    PostReader(
+                                      body: reply.body,
+                                      imageUrls: [
+                                        if (reply.imagePath != null && model.photoUrls[reply.imagePath] != null)
+                                          model.photoUrls[reply.imagePath]!,
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ] else if (message.response != null || message.responseImagePath != null) ...[
                             const Divider(height: 24),
                             Text('Reply from the team', style: theme.textTheme.labelLarge),
                             const SizedBox(height: 4),

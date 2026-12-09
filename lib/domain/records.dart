@@ -97,6 +97,39 @@ class Announcement {
   }
 }
 
+class TeamMessageReply {
+  const TeamMessageReply({
+    required this.id,
+    required this.messageId,
+    required this.authorId,
+    required this.authorName,
+    required this.body,
+    required this.imagePath,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String messageId;
+  final String authorId;
+  final String authorName;
+  final String body;
+  final String? imagePath;
+  final DateTime createdAt;
+
+  factory TeamMessageReply.fromJson(Map<String, dynamic> json) {
+    final name = (json['author_name'] as String?)?.trim() ?? '';
+    return TeamMessageReply(
+      id: json['id'] as String,
+      messageId: (json['message_id'] as String?) ?? '',
+      authorId: (json['author_id'] as String?) ?? '',
+      authorName: name.isEmpty ? '18SEE Team' : name,
+      body: (json['body'] as String?)?.trim() ?? '',
+      imagePath: _blankToNull(json['image_path'] as String?),
+      createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+    );
+  }
+}
+
 class TeamMessage {
   const TeamMessage({
     required this.id,
@@ -109,6 +142,10 @@ class TeamMessage {
     required this.createdAt,
     required this.participantCode,
     required this.participantName,
+    this.status = 'open',
+    this.resolvedAt,
+    this.resolvedByName,
+    this.replies = const [],
   });
 
   final String id;
@@ -121,6 +158,12 @@ class TeamMessage {
   final DateTime createdAt;
   final String participantCode;
   final String participantName;
+  final String status;
+  final DateTime? resolvedAt;
+  final String? resolvedByName;
+  final List<TeamMessageReply> replies;
+
+  bool get isResolved => status == 'resolved';
 
   static const categories = <String, String>{
     'registration': 'Registration',
@@ -135,6 +178,13 @@ class TeamMessage {
   factory TeamMessage.fromJson(Map<String, dynamic> json) {
     final registration = json['registrations'];
     final profile = registration is Map<String, dynamic> ? registration : const <String, dynamic>{};
+    final rawReplies = json['team_message_replies'];
+    final parsedReplies = <TeamMessageReply>[
+      if (rawReplies is List)
+        for (final item in rawReplies)
+          if (item is Map) TeamMessageReply.fromJson(Map<String, dynamic>.from(item)),
+    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
     return TeamMessage(
       id: json['id'] as String,
       registrationId: json['registration_id'] as String,
@@ -148,6 +198,12 @@ class TeamMessage {
       participantName: (profile['badge_name'] as String?)?.trim().isNotEmpty == true
           ? (profile['badge_name'] as String).trim()
           : ((profile['full_name'] as String?)?.trim() ?? ''),
+      status: (json['status'] as String?)?.trim() == 'resolved' ? 'resolved' : 'open',
+      resolvedAt: json['resolved_at'] is String
+          ? DateTime.tryParse(json['resolved_at'] as String)?.toLocal()
+          : null,
+      resolvedByName: _blankToNull(json['resolved_by_name'] as String?),
+      replies: parsedReplies,
     );
   }
 }

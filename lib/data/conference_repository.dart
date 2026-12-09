@@ -208,7 +208,7 @@ class ConferenceRepository {
 
   Future<List<TeamMessage>> messagesFor(String? registrationId, {required bool all}) async {
     var query = _client.from('team_messages').select(
-          'id, registration_id, category, body, image_path, response, response_image_path, created_at, registrations(participant_code, full_name, badge_name)',
+          'id, registration_id, category, body, image_path, response, response_image_path, status, resolved_at, resolved_by_name, created_at, registrations(participant_code, full_name, badge_name), team_message_replies(id, message_id, author_id, author_name, body, image_path, created_at)',
         );
     if (!all) {
       if (registrationId == null) return const [];
@@ -272,6 +272,44 @@ class ConferenceRepository {
     if (removedPhotoPath != null && removedPhotoPath.isNotEmpty && removedPhotoPath != imagePath) {
       await deletePostPhotos([removedPhotoPath]);
     }
+  }
+
+  Future<void> addMessageReply({
+    required String messageId,
+    required String registrationId,
+    required String body,
+    Uint8List? photo,
+  }) async {
+    final trimmed = body.trim();
+    if (trimmed.isEmpty && photo == null) {
+      throw AppFailure('Write a reply or add a photo.');
+    }
+    if (trimmed.length > 4000) {
+      throw AppFailure('Keep the reply within 4000 characters.');
+    }
+    final replyId = newPostId();
+    String? imagePath;
+    if (photo != null) {
+      imagePath = 'messages/$registrationId/reply-$replyId.jpg';
+      await uploadPostPhoto(path: imagePath, bytes: photo);
+    }
+    await _client.from('team_message_replies').insert({
+      'id': replyId,
+      'message_id': messageId,
+      'registration_id': registrationId,
+      'body': trimmed,
+      'image_path': imagePath,
+    });
+  }
+
+  Future<void> setMessageStatus({
+    required String messageId,
+    required bool resolved,
+  }) async {
+    await _client
+        .from('team_messages')
+        .update({'status': resolved ? 'resolved' : 'open'})
+        .eq('id', messageId);
   }
 
   Future<List<AttendanceScan>> scans() async {
