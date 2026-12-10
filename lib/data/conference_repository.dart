@@ -59,6 +59,41 @@ class ConferenceRepository {
     throw AppFailure('That registration number was not recognised.');
   }
 
+  /// Atomically redeems a single-use meal coupon QR via `coupon-redeem`.
+  Future<CouponRedemptionResult> redeemCoupon({
+    required String code,
+    required ScanActivity activity,
+  }) async {
+    try {
+      final response = await _client.functions.invoke(
+        'coupon-redeem',
+        body: {'code': code, 'activity': activity.storageValue},
+      );
+      final data = response.data;
+      if (data is Map) {
+        final status = data['status'] as String?;
+        final coupon = data['coupon'] is Map
+            ? Map<String, dynamic>.from(data['coupon'] as Map)
+            : <String, dynamic>{};
+        final redeemedAtRaw = coupon['redeemed_at'] as String?;
+        final redeemedAt = redeemedAtRaw == null ? null : DateTime.tryParse(redeemedAtRaw)?.toLocal();
+        final resolvedActivity = ScanActivity.fromStorage((coupon['activity'] as String?) ?? '') ?? activity;
+        return CouponRedemptionResult(
+          code: (coupon['code'] as String?) ?? code,
+          activity: resolvedActivity,
+          alreadyUsed: status == 'already_used',
+          redeemedAt: redeemedAt,
+          redeemedByName: coupon['redeemed_by_name'] as String?,
+        );
+      }
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] is String) throw AppFailure(details['error'] as String);
+      throw AppFailure('The meal coupon could not be checked.');
+    }
+    throw AppFailure('The meal coupon could not be checked.');
+  }
+
   /// Desk search by name, phone, email, code, or institution.
   Future<List<RegistrationProfile>> searchRegistrations(String q) async {
     try {
@@ -768,4 +803,20 @@ class OtpLookupResult {
   final String otp;
   final String emailHint;
   final DateTime? expiresAt;
+}
+
+class CouponRedemptionResult {
+  const CouponRedemptionResult({
+    required this.code,
+    required this.activity,
+    required this.alreadyUsed,
+    this.redeemedAt,
+    this.redeemedByName,
+  });
+
+  final String code;
+  final ScanActivity activity;
+  final bool alreadyUsed;
+  final DateTime? redeemedAt;
+  final String? redeemedByName;
 }

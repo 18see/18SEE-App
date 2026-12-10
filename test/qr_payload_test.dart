@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:see_app/domain/conference_calendar.dart';
 import 'package:see_app/domain/qr_payload.dart';
 
 void main() {
@@ -32,5 +33,24 @@ void main() {
     expect(QrPayload.tryParse('4762')?.code, '18SEE-4762');
     expect(QrPayload.participantCode('0158'), '18SEE-0158');
     expect(QrPayload.tryParse('noise 4821 more')?.code, '18SEE-4821');
+  });
+
+  test('parses meal coupon codes for all 8 schedule meals', () {
+    final b1 = CouponPayload.tryParse('Day1_Breakfast_001');
+    expect(b1?.code, 'Day1_Breakfast_001');
+    expect(b1?.activity, ScanActivity.day1Breakfast);
+    expect(b1?.number, 1);
+
+    final gala = CouponPayload.tryParse('day2_banquetdinner_042');
+    expect(gala?.code, 'Day2_BanquetDinner_042');
+    expect(gala?.activity, ScanActivity.day2Dinner);
+    expect(gala?.number, 42);
+
+    final l3 = CouponPayload.tryParse('Day3_Lunch_12');
+    expect(l3?.code, 'Day3_Lunch_12');
+    expect(l3?.activity, ScanActivity.day3Lunch);
+
+    expect(CouponPayload.tryParse('Day3_Dinner_001'), isNull);
+    expect(CouponPayload.tryParse('18SEE-4821'), isNull);
   });
 }

@@ -31,6 +31,7 @@ class ScanViewModel extends ChangeNotifier {
   bool working = false;
   RegistrationProfile? profile;
   QrPayload? payload;
+  CouponRedemptionResult? couponResult;
   Map<ScanPerson, AttendanceScan> marks = {};
   Map<String, String> organiserNames = {};
   String? alert;
@@ -75,6 +76,7 @@ class ScanViewModel extends ChangeNotifier {
     if (!ConferenceCalendar.isEnabled(value, now, preview: preview)) return;
     activity = value;
     alert = null;
+    couponResult = null;
     notifyListeners();
     final current = profile;
     if (current != null) {
@@ -89,9 +91,10 @@ class ScanViewModel extends ChangeNotifier {
   /// Returns true when the server accepted the scan text (or calendar blocked it).
   Future<bool> lookup(String raw) async {
     if (raw.trim().isEmpty) {
-      error = 'That QR code is not an 18SEE registration number.';
+      error = 'That QR code is not an 18SEE registration number or meal coupon.';
       profile = null;
       payload = null;
+      couponResult = null;
       notifyListeners();
       return false;
     }
@@ -100,9 +103,46 @@ class ScanViewModel extends ChangeNotifier {
       notifyListeners();
       return true;
     }
+
+    final coupon = CouponPayload.tryParse(raw);
+    if (coupon != null) {
+      profile = null;
+      payload = null;
+      marks = {};
+      alert = null;
+      couponResult = null;
+      if (!activity.isMeal) {
+        error = 'Select a meal (Breakfast, Lunch, Dinner, or Banquet Dinner) before scanning a meal coupon.';
+        notifyListeners();
+        return true;
+      }
+      if (coupon.activity != activity) {
+        error = 'This coupon is for ${coupon.activity.label}, not ${activity.label}.';
+        notifyListeners();
+        return true;
+      }
+      working = true;
+      error = null;
+      notifyListeners();
+      try {
+        couponResult = await _repository.redeemCoupon(code: coupon.code, activity: activity);
+        return true;
+      } on AppFailure catch (failure) {
+        error = failure.message;
+        return true;
+      } catch (_) {
+        error = 'The meal coupon could not be checked.';
+        return true;
+      } finally {
+        working = false;
+        notifyListeners();
+      }
+    }
+
     working = true;
     error = null;
     alert = null;
+    couponResult = null;
     notifyListeners();
     try {
       final found = await _repository.lookupScanRaw(raw);

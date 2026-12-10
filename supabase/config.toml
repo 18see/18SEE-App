@@ -29,3 +29,6 @@ verify_jwt = true
 
 [functions.grant-organiser]
 verify_jwt = true
+
+[functions.coupon-redeem]
+verify_jwt = true
