@@ -165,7 +165,11 @@ GoRouter buildRouter(SessionController session) {
                 context.read<AppDependencies>().conference,
                 includeUnpublished: false,
               ),
-              builder: (context, model) => AnnouncementsView(viewModel: model),
+              builder: (context, model) => AnnouncementsView(
+                viewModel: model,
+                repository: context.read<AppDependencies>().conference,
+                isAdmin: false,
+              ),
             ),
           ),
           GoRoute(
@@ -224,7 +228,11 @@ GoRouter buildRouter(SessionController session) {
                 context.read<AppDependencies>().conference,
                 includeUnpublished: false,
               ),
-              builder: (context, model) => AnnouncementsView(viewModel: model),
+              builder: (context, model) => AnnouncementsView(
+                viewModel: model,
+                repository: context.read<AppDependencies>().conference,
+                isAdmin: true,
+              ),
             ),
           ),
           GoRoute(

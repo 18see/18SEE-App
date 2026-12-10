@@ -280,6 +280,88 @@ class OrganiserProfile {
   }
 }
 
+class TechnicalSessionPaper {
+  const TechnicalSessionPaper({
+    required this.id,
+    required this.sessionId,
+    required this.slNo,
+    required this.paperId,
+    required this.paperTitle,
+    required this.authorName,
+    required this.authorAffiliation,
+    this.authorMobile = '',
+    this.sortOrder = 0,
+  });
+
+  final String id;
+  final String sessionId;
+  final int slNo;
+  final String paperId;
+  final String paperTitle;
+  final String authorName;
+  final String authorAffiliation;
+  final String authorMobile;
+  final int sortOrder;
+
+  factory TechnicalSessionPaper.fromJson(Map<String, dynamic> json) {
+    return TechnicalSessionPaper(
+      id: json['id'] as String,
+      sessionId: json['session_id'] as String,
+      slNo: (json['sl_no'] as num?)?.toInt() ?? 0,
+      paperId: (json['paper_id'] as String?)?.trim() ?? '',
+      paperTitle: (json['paper_title'] as String?)?.trim() ?? '',
+      authorName: (json['author_name'] as String?)?.trim() ?? '',
+      authorAffiliation: (json['author_affiliation'] as String?)?.trim() ?? '',
+      authorMobile: (json['author_mobile'] as String?)?.trim() ?? '',
+      sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class TechnicalSession {
+  const TechnicalSession({
+    required this.id,
+    required this.sessionCode,
+    required this.dayLabel,
+    required this.sessionDate,
+    required this.weekday,
+    required this.timeSlot,
+    required this.venue,
+    required this.theme,
+    required this.chair,
+    required this.sortOrder,
+    this.papers = const [],
+  });
+
+  final String id;
+  final String sessionCode;
+  final String dayLabel;
+  final String sessionDate;
+  final String weekday;
+  final String timeSlot;
+  final String venue;
+  final String theme;
+  final String chair;
+  final int sortOrder;
+  final List<TechnicalSessionPaper> papers;
+
+  factory TechnicalSession.fromJson(Map<String, dynamic> json, List<TechnicalSessionPaper> papers) {
+    return TechnicalSession(
+      id: json['id'] as String,
+      sessionCode: (json['session_code'] as String?)?.trim() ?? '',
+      dayLabel: (json['day_label'] as String?)?.trim() ?? '',
+      sessionDate: (json['session_date'] as String?)?.trim() ?? '',
+      weekday: (json['weekday'] as String?)?.trim() ?? '',
+      timeSlot: (json['time_slot'] as String?)?.trim() ?? '',
+      venue: (json['venue'] as String?)?.trim() ?? '',
+      theme: (json['theme'] as String?)?.trim() ?? '',
+      chair: (json['chair'] as String?)?.trim() ?? '',
+      sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+      papers: papers,
+    );
+  }
+}
+
 String? _blankToNull(String? value) {
   final trimmed = value?.trim() ?? '';
   return trimmed.isEmpty ? null : trimmed;

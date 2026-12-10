@@ -491,6 +491,79 @@ class ConferenceRepository {
     return [for (final row in rows) CapacityRow.fromJson(Map<String, dynamic>.from(row as Map))];
   }
 
+  Future<List<TechnicalSession>> technicalSessions({bool includeMobile = false}) async {
+    final sessionRows = await _client
+        .from('technical_sessions')
+        .select('id, session_code, day_label, session_date, weekday, time_slot, venue, theme, chair, sort_order')
+        .order('sort_order', ascending: true);
+    final paperColumns = includeMobile
+        ? 'id, session_id, sl_no, paper_id, paper_title, author_name, author_affiliation, author_mobile, sort_order'
+        : 'id, session_id, sl_no, paper_id, paper_title, author_name, author_affiliation, sort_order';
+    final paperRows = await _client
+        .from('technical_session_papers')
+        .select(paperColumns)
+        .order('sort_order', ascending: true)
+        .order('sl_no', ascending: true);
+
+    final bySession = <String, List<TechnicalSessionPaper>>{};
+    for (final raw in paperRows) {
+      final paper = TechnicalSessionPaper.fromJson(Map<String, dynamic>.from(raw));
+      bySession.putIfAbsent(paper.sessionId, () => []).add(paper);
+    }
+    return [
+      for (final raw in sessionRows)
+        TechnicalSession.fromJson(
+          Map<String, dynamic>.from(raw),
+          bySession[raw['id'] as String] ?? const [],
+        ),
+    ];
+  }
+
+  Future<void> updateTechnicalSession({
+    required String id,
+    required String venue,
+    required String timeSlot,
+    required String theme,
+    required String chair,
+  }) async {
+    await _client.from('technical_sessions').update({
+      'venue': venue.trim(),
+      'time_slot': timeSlot.trim(),
+      'theme': theme.trim(),
+      'chair': chair.trim(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', id);
+  }
+
+  Future<void> upsertTechnicalSessionPaper({
+    String? id,
+    required String sessionId,
+    required int slNo,
+    required String paperId,
+    required String paperTitle,
+    required String authorName,
+    required String authorAffiliation,
+  }) async {
+    final payload = {
+      'session_id': sessionId,
+      'sl_no': slNo,
+      'paper_id': paperId.trim(),
+      'paper_title': paperTitle.trim(),
+      'author_name': authorName.trim(),
+      'author_affiliation': authorAffiliation.trim(),
+      'sort_order': slNo,
+    };
+    if (id == null || id.isEmpty) {
+      await _client.from('technical_session_papers').insert(payload);
+    } else {
+      await _client.from('technical_session_papers').update(payload).eq('id', id);
+    }
+  }
+
+  Future<void> deleteTechnicalSessionPaper(String id) async {
+    await _client.from('technical_session_papers').delete().eq('id', id);
+  }
+
   Future<CertificateResult> downloadCertificate() async {
     try {
       final response = await _client.functions.invoke('certificate-download');
