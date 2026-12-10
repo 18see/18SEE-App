@@ -64,6 +64,7 @@ Deno.serve(async (req) => {
   }
   if (![
     "onsite_registration",
+    "pendrive",
     "day0",
     "day1",
     "day2",

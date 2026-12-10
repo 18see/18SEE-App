@@ -22,7 +22,9 @@ class AttendanceDayBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final selectedGroup = selected.dayGroup;
-    final meals = selectedGroup == ScanDayGroup.physical ? const <ScanActivity>[] : selectedGroup.activities;
+    final meals = (selectedGroup == ScanDayGroup.physical || selectedGroup == ScanDayGroup.pendrive)
+        ? const <ScanActivity>[]
+        : selectedGroup.activities;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

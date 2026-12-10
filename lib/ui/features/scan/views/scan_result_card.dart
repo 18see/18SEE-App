@@ -127,8 +127,12 @@ class _PersonTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final actionLabel = mark.recorded
-        ? (activity.isMeal ? 'Already eaten' : 'Already registered')
-        : (activity.isMeal ? 'Mark ${activity.shortLabel}' : 'Confirm check-in');
+        ? (activity == ScanActivity.pendrive
+            ? 'Pendrive already given'
+            : (activity.isMeal ? 'Already eaten' : 'Already registered'))
+        : (activity == ScanActivity.pendrive
+            ? 'Mark pendrive given'
+            : (activity.isMeal ? 'Mark ${activity.shortLabel}' : 'Confirm check-in'));
 
     return DecoratedBox(
       decoration: BoxDecoration(

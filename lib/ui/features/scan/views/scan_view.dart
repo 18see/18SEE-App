@@ -66,9 +66,11 @@ class _ScanViewState extends State<ScanView> {
                   final counts = model.countsBoard.counts;
                   final updated = model.countsBoard.updatedAt;
                   final format = DateFormat('h:mm a');
-                  final dayCounts = model.activity.dayGroup == ScanDayGroup.physical
-                      ? const [ScanActivity.onsiteRegistration]
-                      : [ScanActivity.onsiteRegistration, ...model.activity.dayGroup.activities];
+                  final dayCounts = switch (model.activity.dayGroup) {
+                    ScanDayGroup.physical => const [ScanActivity.onsiteRegistration],
+                    ScanDayGroup.pendrive => const [ScanActivity.pendrive],
+                    _ => [ScanActivity.onsiteRegistration, ...model.activity.dayGroup.activities],
+                  };
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

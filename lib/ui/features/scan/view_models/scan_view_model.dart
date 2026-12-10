@@ -256,6 +256,9 @@ class ScanViewModel extends ChangeNotifier {
 
   String _alert(RegistrationProfile person, AttendanceScan scan) {
     final who = organiserNames[scan.scannedBy] ?? 'an organiser';
+    if (activity == ScanActivity.pendrive) {
+      return '${person.displayName} already received a pendrive at ${_time.format(scan.scannedAt)} (scanned by $who).';
+    }
     if (activity.isMeal) {
       return '${person.displayName} already used this QR for ${activity.label} at ${_time.format(scan.scannedAt)} (scanned by $who).';
     }
