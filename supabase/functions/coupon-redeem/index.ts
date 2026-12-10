@@ -50,10 +50,13 @@ Deno.serve(async (req) => {
 
   let code = "";
   let activity = "";
+  let action = "redeem";
   try {
     const body = await req.json();
     code = String(body?.code ?? "").trim();
     activity = String(body?.activity ?? "").trim();
+    const rawAction = String(body?.action ?? "redeem").trim().toLowerCase();
+    action = rawAction === "lookup" ? "lookup" : "redeem";
   } catch {
     return json(400, { error: "The coupon scan could not be read." });
   }
@@ -96,6 +99,13 @@ Deno.serve(async (req) => {
   if (existing.redeemed_at) {
     return json(200, {
       status: "already_used",
+      coupon: existing,
+    });
+  }
+
+  if (action === "lookup") {
+    return json(200, {
+      status: "valid",
       coupon: existing,
     });
   }

@@ -148,7 +148,11 @@ class _ScanViewState extends State<ScanView> {
               ],
               if (model.couponResult != null) ...[
                 const SizedBox(height: 16),
-                _CouponResultCard(result: model.couponResult!),
+                _CouponResultCard(
+                  result: model.couponResult!,
+                  working: model.working,
+                  onRedeem: model.redeemActiveCoupon,
+                ),
               ],
               if (participant != null && model.profile != null) ...[
                 const SizedBox(height: 16),
@@ -194,20 +198,53 @@ class _ScanViewState extends State<ScanView> {
 }
 
 class _CouponResultCard extends StatelessWidget {
-  const _CouponResultCard({required this.result});
+  const _CouponResultCard({
+    required this.result,
+    required this.working,
+    required this.onRedeem,
+  });
 
   final CouponRedemptionResult result;
+  final bool working;
+  final VoidCallback onRedeem;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final used = result.alreadyUsed;
-    final bg = used ? theme.colorScheme.errorContainer : Colors.green.shade50;
-    final fg = used ? theme.colorScheme.onErrorContainer : Colors.green.shade900;
-    final border = used ? theme.colorScheme.error : Colors.green.shade600;
+    final status = result.status;
+    final bg = switch (status) {
+      CouponStatus.alreadyUsed => theme.colorScheme.errorContainer,
+      CouponStatus.redeemed => Colors.green.shade50,
+      CouponStatus.valid => theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
+    };
+    final fg = switch (status) {
+      CouponStatus.alreadyUsed => theme.colorScheme.onErrorContainer,
+      CouponStatus.redeemed => Colors.green.shade900,
+      CouponStatus.valid => theme.colorScheme.onSurface,
+    };
+    final border = switch (status) {
+      CouponStatus.alreadyUsed => theme.colorScheme.error,
+      CouponStatus.redeemed => Colors.green.shade600,
+      CouponStatus.valid => theme.colorScheme.primary,
+    };
+    final icon = switch (status) {
+      CouponStatus.alreadyUsed => Icons.block_outlined,
+      CouponStatus.redeemed => Icons.check_circle_outline,
+      CouponStatus.valid => Icons.confirmation_number_outlined,
+    };
+    final title = switch (status) {
+      CouponStatus.alreadyUsed => 'Coupon already used',
+      CouponStatus.redeemed => 'Valid meal coupon — Redeemed',
+      CouponStatus.valid => 'Valid meal coupon — Ready to redeem',
+    };
     final timeFormat = DateFormat('d MMM, h:mm a');
     final when = result.redeemedAt == null ? '' : ' at ${timeFormat.format(result.redeemedAt!)}';
     final who = (result.redeemedByName ?? '').trim().isEmpty ? '' : ' by ${result.redeemedByName}';
+    final subtitle = switch (status) {
+      CouponStatus.alreadyUsed => 'This coupon was already scanned$when$who and cannot be reused.',
+      CouponStatus.redeemed => 'Marked as used$when. It can no longer be scanned again.',
+      CouponStatus.valid => 'Not used yet. Tap Redeem coupon to mark it as used.',
+    };
 
     return Card(
       color: bg,
@@ -217,44 +254,54 @@ class _CouponResultCard extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              used ? Icons.block_outlined : Icons.check_circle_outline,
-              color: fg,
-              size: 30,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: fg, size: 30),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: fg,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${result.code}  ·  ${result.activity.label}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: fg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(color: fg),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    used ? 'Coupon already used' : 'Valid meal coupon — Redeemed',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: fg,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${result.code}  ·  ${result.activity.label}',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: fg,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    used
-                        ? 'This coupon was already scanned$when$who and cannot be reused.'
-                        : 'Marked as used$when. It can no longer be scanned again.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: fg),
-                  ),
-                ],
+            if (status == CouponStatus.valid) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: working ? null : onRedeem,
+                  icon: const Icon(Icons.check_outlined),
+                  label: Text(working ? 'Redeeming…' : 'Redeem coupon'),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

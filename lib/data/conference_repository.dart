@@ -59,19 +59,40 @@ class ConferenceRepository {
     throw AppFailure('That registration number was not recognised.');
   }
 
+  /// Checks a meal coupon without redeeming it.
+  Future<CouponRedemptionResult> lookupCoupon({
+    required String code,
+    required ScanActivity activity,
+  }) {
+    return _invokeCoupon(code: code, activity: activity, action: 'lookup');
+  }
+
   /// Atomically redeems a single-use meal coupon QR via `coupon-redeem`.
   Future<CouponRedemptionResult> redeemCoupon({
     required String code,
     required ScanActivity activity,
+  }) {
+    return _invokeCoupon(code: code, activity: activity, action: 'redeem');
+  }
+
+  Future<CouponRedemptionResult> _invokeCoupon({
+    required String code,
+    required ScanActivity activity,
+    required String action,
   }) async {
     try {
       final response = await _client.functions.invoke(
         'coupon-redeem',
-        body: {'code': code, 'activity': activity.storageValue},
+        body: {'code': code, 'activity': activity.storageValue, 'action': action},
       );
       final data = response.data;
       if (data is Map) {
-        final status = data['status'] as String?;
+        final rawStatus = data['status'] as String?;
+        final status = switch (rawStatus) {
+          'valid' => CouponStatus.valid,
+          'already_used' => CouponStatus.alreadyUsed,
+          _ => CouponStatus.redeemed,
+        };
         final coupon = data['coupon'] is Map
             ? Map<String, dynamic>.from(data['coupon'] as Map)
             : <String, dynamic>{};
@@ -81,7 +102,7 @@ class ConferenceRepository {
         return CouponRedemptionResult(
           code: (coupon['code'] as String?) ?? code,
           activity: resolvedActivity,
-          alreadyUsed: status == 'already_used',
+          status: status,
           redeemedAt: redeemedAt,
           redeemedByName: coupon['redeemed_by_name'] as String?,
         );
@@ -805,18 +826,22 @@ class OtpLookupResult {
   final DateTime? expiresAt;
 }
 
+enum CouponStatus { valid, redeemed, alreadyUsed }
+
 class CouponRedemptionResult {
   const CouponRedemptionResult({
     required this.code,
     required this.activity,
-    required this.alreadyUsed,
+    required this.status,
     this.redeemedAt,
     this.redeemedByName,
   });
 
   final String code;
   final ScanActivity activity;
-  final bool alreadyUsed;
+  final CouponStatus status;
   final DateTime? redeemedAt;
   final String? redeemedByName;
+
+  bool get alreadyUsed => status == CouponStatus.alreadyUsed;
 }

@@ -125,7 +125,7 @@ class ScanViewModel extends ChangeNotifier {
       error = null;
       notifyListeners();
       try {
-        couponResult = await _repository.redeemCoupon(code: coupon.code, activity: activity);
+        couponResult = await _repository.lookupCoupon(code: coupon.code, activity: activity);
         return true;
       } on AppFailure catch (failure) {
         error = failure.message;
@@ -164,6 +164,24 @@ class ScanViewModel extends ChangeNotifier {
       payload = null;
       error = 'The registration could not be opened.';
       return true;
+    } finally {
+      working = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> redeemActiveCoupon() async {
+    final current = couponResult;
+    if (current == null || current.status != CouponStatus.valid || working) return;
+    working = true;
+    error = null;
+    notifyListeners();
+    try {
+      couponResult = await _repository.redeemCoupon(code: current.code, activity: activity);
+    } on AppFailure catch (failure) {
+      error = failure.message;
+    } catch (_) {
+      error = 'The meal coupon could not be redeemed.';
     } finally {
       working = false;
       notifyListeners();

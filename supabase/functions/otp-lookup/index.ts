@@ -51,6 +51,9 @@ Deno.serve(async (req) => {
   } catch {
     return json(400, { error: "Enter a registration number, like 18SEE-4821." });
   }
+  if (/^\d{4}$/.test(code)) {
+    code = `18SEE-${code}`;
+  }
   if (!/^18SEE-\d{4}$/.test(code)) {
     return json(400, { error: "Enter a registration number, like 18SEE-4821." });
   }
