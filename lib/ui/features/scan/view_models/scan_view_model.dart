@@ -259,6 +259,9 @@ class ScanViewModel extends ChangeNotifier {
     if (activity == ScanActivity.pendrive) {
       return '${person.displayName} already received a pendrive at ${_time.format(scan.scannedAt)} (scanned by $who).';
     }
+    if (activity == ScanActivity.certificate) {
+      return '${person.displayName} already received a certificate at ${_time.format(scan.scannedAt)} (scanned by $who).';
+    }
     if (activity.isMeal) {
       return '${person.displayName} already used this QR for ${activity.label} at ${_time.format(scan.scannedAt)} (scanned by $who).';
     }

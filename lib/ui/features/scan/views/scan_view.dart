@@ -69,6 +69,7 @@ class _ScanViewState extends State<ScanView> {
                   final dayCounts = switch (model.activity.dayGroup) {
                     ScanDayGroup.physical => const [ScanActivity.onsiteRegistration],
                     ScanDayGroup.pendrive => const [ScanActivity.pendrive],
+                    ScanDayGroup.certificate => const [ScanActivity.certificate],
                     _ => [ScanActivity.onsiteRegistration, ...model.activity.dayGroup.activities],
                   };
                   return Column(

@@ -1,6 +1,7 @@
 enum ScanDayGroup {
   physical('physical', 'Physical registration'),
   pendrive('pendrive', 'Pendrive'),
+  certificate('certificate', 'Certificate'),
   day1('day1', 'Day 1'),
   day2('day2', 'Day 2'),
   day3('day3', 'Day 3');
@@ -29,6 +30,13 @@ enum ScanActivity {
     'Pendrive',
     shortLabel: 'Pendrive',
     dayGroup: ScanDayGroup.pendrive,
+    timeWindow: 'Anytime',
+  ),
+  certificate(
+    'certificate',
+    'Certificate',
+    shortLabel: 'Certificate',
+    dayGroup: ScanDayGroup.certificate,
     timeWindow: 'Anytime',
   ),
   day1Breakfast(
@@ -102,7 +110,10 @@ enum ScanActivity {
   final ScanDayGroup dayGroup;
   final String timeWindow;
 
-  bool get isMeal => dayGroup != ScanDayGroup.physical && dayGroup != ScanDayGroup.pendrive;
+  bool get isMeal =>
+      dayGroup != ScanDayGroup.physical &&
+      dayGroup != ScanDayGroup.pendrive &&
+      dayGroup != ScanDayGroup.certificate;
 
   static ScanActivity? fromStorage(String value) {
     for (final activity in ScanActivity.values) {
@@ -150,12 +161,17 @@ class ConferenceCalendar {
   }
 
   static bool isDayGroupEnabled(ScanDayGroup group, DateTime instant, {required bool preview}) {
-    if (group == ScanDayGroup.physical || group == ScanDayGroup.pendrive) return true;
+    if (group == ScanDayGroup.physical ||
+        group == ScanDayGroup.pendrive ||
+        group == ScanDayGroup.certificate) {
+      return true;
+    }
     if (preview) return true;
     final date = kolkataDate(instant);
     switch (group) {
       case ScanDayGroup.physical:
       case ScanDayGroup.pendrive:
+      case ScanDayGroup.certificate:
         return true;
       case ScanDayGroup.day1:
         return _sameDay(date, day1);
