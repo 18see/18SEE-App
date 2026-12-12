@@ -173,18 +173,19 @@ class _ScanViewState extends State<ScanView> {
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: () async {
-                  final csv = await model.exportCsv();
-                  if (csv == null || !context.mounted) return;
+                  final files = await model.exportCsv();
+                  if (files == null || files.isEmpty || !context.mounted) return;
                   await SharePlus.instance.share(
                     ShareParams(
                       files: [
-                        XFile.fromData(
-                          Uint8List.fromList(utf8.encode(csv)),
-                          mimeType: 'text/csv',
-                          name: '18see-attendance.csv',
-                        ),
+                        for (final file in files)
+                          XFile.fromData(
+                            Uint8List.fromList(utf8.encode(file.contents)),
+                            mimeType: 'text/csv',
+                            name: file.fileName,
+                          ),
                       ],
-                      fileNameOverrides: const ['18see-attendance.csv'],
+                      fileNameOverrides: [for (final file in files) file.fileName],
                       subject: '18SEE attendance',
                     ),
                   );

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../config.dart';
 import '../../../../data/conference_repository.dart';
+import '../../../../domain/attendance_csv.dart';
 import '../../../../domain/conference_calendar.dart';
 import '../../../core/attendance_count_board.dart';
 import '../../../../domain/qr_payload.dart';
@@ -213,11 +214,17 @@ class ScanViewModel extends ChangeNotifier {
     }
   }
 
-  Future<String?> exportCsv() async {
+  Future<List<AttendanceCsvFile>?> exportCsv() async {
     try {
       final recorded = await _repository.scans();
       final people = await _repository.registrationsByIds(recorded.map((scan) => scan.registrationId));
-      return await _repository.exportCsv(recorded, people, organiserNames);
+      final files = await _repository.exportCsv(recorded, people, organiserNames);
+      if (files.isEmpty) {
+        error = 'No attendance scans to export.';
+        notifyListeners();
+        return null;
+      }
+      return files;
     } catch (_) {
       error = 'The attendance list could not be prepared.';
       notifyListeners();

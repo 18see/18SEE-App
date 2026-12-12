@@ -24,6 +24,33 @@ class AttendanceExportRow {
   final String scannedBy;
 }
 
+class AttendanceCsvFile {
+  const AttendanceCsvFile({required this.fileName, required this.contents});
+
+  final String fileName;
+  final String contents;
+}
+
+/// One CSV file per activity that has rows, ordered by [ScanActivity] index.
+List<AttendanceCsvFile> attendanceCsvFiles(List<AttendanceExportRow> rows) {
+  final byActivity = <ScanActivity, List<AttendanceExportRow>>{};
+  for (final row in rows) {
+    (byActivity[row.activity] ??= []).add(row);
+  }
+  final files = <AttendanceCsvFile>[];
+  for (final activity in ScanActivity.values) {
+    final group = byActivity[activity];
+    if (group == null || group.isEmpty) continue;
+    files.add(
+      AttendanceCsvFile(
+        fileName: '18see-${activity.storageValue.replaceAll('_', '-')}.csv',
+        contents: attendanceCsv(group),
+      ),
+    );
+  }
+  return files;
+}
+
 String attendanceCsv(List<AttendanceExportRow> rows) {
   final sorted = [...rows]..sort((left, right) {
       final activity = left.activity.index.compareTo(right.activity.index);

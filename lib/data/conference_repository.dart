@@ -367,11 +367,21 @@ class ConferenceRepository {
   }
 
   Future<List<AttendanceScan>> scans() async {
-    final rows = await _client
-        .from('attendance_scans')
-        .select('id, registration_id, person, activity, scanned_at, scanned_by')
-        .order('scanned_at', ascending: false);
-    return [for (final row in rows) AttendanceScan.fromJson(row)];
+    const pageSize = 1000;
+    final all = <AttendanceScan>[];
+    var from = 0;
+    while (true) {
+      final rows = await _client
+          .from('attendance_scans')
+          .select('id, registration_id, person, activity, scanned_at, scanned_by')
+          .order('scanned_at', ascending: false)
+          .range(from, from + pageSize - 1);
+      final page = [for (final row in rows) AttendanceScan.fromJson(row)];
+      all.addAll(page);
+      if (page.length < pageSize) break;
+      from += pageSize;
+    }
+    return all;
   }
 
   /// Records one scan through the attendance-record function. Falls back to a
@@ -710,7 +720,11 @@ class ConferenceRepository {
     });
   }
 
-  Future<String> exportCsv(List<AttendanceScan> scans, Map<String, RegistrationProfile> people, Map<String, String> organiserNames) {
+  Future<List<AttendanceCsvFile>> exportCsv(
+    List<AttendanceScan> scans,
+    Map<String, RegistrationProfile> people,
+    Map<String, String> organiserNames,
+  ) {
     final rows = <AttendanceExportRow>[];
     for (final scan in scans) {
       final person = people[scan.registrationId];
@@ -729,14 +743,23 @@ class ConferenceRepository {
         ),
       );
     }
-    return Future.value(attendanceCsv(rows));
+    return Future.value(attendanceCsvFiles(rows));
   }
 
   Future<Map<String, RegistrationProfile>> registrationsByIds(Iterable<String> ids) async {
     final unique = ids.toSet().toList();
     if (unique.isEmpty) return const {};
-    final rows = await _client.from('registrations').select(_registrationColumns).inFilter('id', unique);
-    return {for (final row in rows) row['id'] as String: RegistrationProfile.fromJson(row)};
+    const chunkSize = 200;
+    final result = <String, RegistrationProfile>{};
+    for (var i = 0; i < unique.length; i += chunkSize) {
+      final end = i + chunkSize > unique.length ? unique.length : i + chunkSize;
+      final chunk = unique.sublist(i, end);
+      final rows = await _client.from('registrations').select(_registrationColumns).inFilter('id', chunk);
+      for (final row in rows) {
+        result[row['id'] as String] = RegistrationProfile.fromJson(row);
+      }
+    }
+    return result;
   }
 
   Future<List<ExtraBadgeRequest>> extraBadgeRequests() async {
