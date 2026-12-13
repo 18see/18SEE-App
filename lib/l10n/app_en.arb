@@ -92,7 +92,7 @@
   "capacityNotSet": "Capacity not set",
   "noCategories": "No categories published yet.",
   "certificate": "Download certificate",
-  "certificateWifiHint": "Connect to IIT Roorkee Wi‑Fi to download.",
+  "certificateWifiHint": "Download works from any internet connection. Save a copy — this service will not stay online forever.",
   "certificateDialogTitle": "Certificate",
   "certificateOk": "OK",
   "otpLookupTitle": "Last sign-in code",

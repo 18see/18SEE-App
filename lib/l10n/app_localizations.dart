@@ -561,7 +561,7 @@ abstract class AppLocalizations {
   /// No description provided for @certificateWifiHint.
   ///
   /// In en, this message translates to:
-  /// **'Connect to IIT Roorkee Wi‑Fi to download.'**
+  /// **'Download works from any internet connection. Save a copy — this service will not stay online forever.'**
   String get certificateWifiHint;
 
   /// No description provided for @certificateDialogTitle.

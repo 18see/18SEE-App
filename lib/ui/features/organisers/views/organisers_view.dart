@@ -169,7 +169,7 @@ class _OrganisersViewState extends State<OrganisersView> {
               Text('Author certificate', style: theme.textTheme.headlineSmall),
               const SizedBox(height: 8),
               Text(
-                'Attach the PDF for a presenting author. They download it from My account while on IIT Roorkee Wi-Fi.',
+                'Attach the PDF for a presenting author. They download it from My account once it is uploaded.',
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 16),

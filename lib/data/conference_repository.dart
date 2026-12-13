@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
 import '../domain/attendance_csv.dart';
-import '../domain/certificate_access.dart';
 import '../domain/conference_calendar.dart';
 import '../domain/content.dart';
 import '../domain/device_token_policy.dart';
@@ -585,7 +584,7 @@ class ConferenceRepository {
       final details = error.details;
       final message = details is Map && details['error'] is String
           ? details['error'] as String
-          : certificateWifiMessage;
+          : 'The certificate could not be prepared.';
       return CertificateResult(url: null, message: message);
     }
     return const CertificateResult(url: null, message: 'The certificate could not be prepared.');

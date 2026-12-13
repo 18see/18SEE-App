@@ -251,7 +251,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get certificate => 'Download certificate';
 
   @override
-  String get certificateWifiHint => 'Connect to IIT Roorkee Wi‑Fi to download.';
+  String get certificateWifiHint =>
+      'Download works from any internet connection. Save a copy — this service will not stay online forever.';
 
   @override
   String get certificateDialogTitle => 'Certificate';

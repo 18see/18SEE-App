@@ -51,35 +51,15 @@ void main() {
     expect(plan.single.when, DateTime.utc(2026, 12, 10, 6));
   });
 
-  test('certificate access checks the author and the campus network', () {
-    const allow = ['10.0.0.0/8'];
-    final stranger = decideCertificate(
-      signedIn: true,
-      presentingAuthor: false,
-      clientIp: '10.2.3.4',
-      allowlist: allow,
-    );
-    final away = decideCertificate(
-      signedIn: true,
-      presentingAuthor: true,
-      clientIp: '8.8.8.8',
-      allowlist: allow,
-    );
-    final onCampus = decideCertificate(
-      signedIn: true,
-      presentingAuthor: true,
-      clientIp: '10.2.3.4',
-      allowlist: allow,
-    );
+  test('certificate access allows presenting authors from any network', () {
+    final stranger = decideCertificate(signedIn: true, presentingAuthor: false);
+    final author = decideCertificate(signedIn: true, presentingAuthor: true);
+    final signedOut = decideCertificate(signedIn: false, presentingAuthor: true);
     expect(stranger.status, 403);
-    expect(away.status, 403);
-    expect(away.message, certificateWifiMessage);
-    expect(onCampus.allowed, isTrue);
-    expect(onCampus.status, 200);
-    expect(ipAllowed('172.16.0.5', ['172.16.0.5']), isTrue);
-    expect(ipAllowed('103.37.200.16', ['103.37.200.0/23']), isTrue);
-    expect(ipAllowed('103.37.201.255', ['103.37.200.0/23']), isTrue);
-    expect(ipAllowed('8.8.8.8', ['103.37.200.0/23']), isFalse);
+    expect(stranger.message, certificateAuthorMessage);
+    expect(author.allowed, isTrue);
+    expect(author.status, 200);
+    expect(signedOut.status, 401);
   });
 
   test('a third device revokes the oldest session', () {

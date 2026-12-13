@@ -91,7 +91,7 @@ class AccountViewModel extends ChangeNotifier {
         notifyListeners();
         return null;
       }
-      certificateMessage = result.message.isEmpty ? 'Your certificate is not ready yet.' : result.message;
+      certificateMessage = result.message.isEmpty ? 'Certificate is not uploaded yet.' : result.message;
     } catch (_) {
       certificateMessage = 'The certificate could not be prepared.';
     }
