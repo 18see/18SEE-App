@@ -51,14 +51,11 @@ void main() {
     expect(plan.single.when, DateTime.utc(2026, 12, 10, 6));
   });
 
-  test('certificate access allows presenting authors from any network', () {
-    final stranger = decideCertificate(signedIn: true, presentingAuthor: false);
-    final author = decideCertificate(signedIn: true, presentingAuthor: true);
-    final signedOut = decideCertificate(signedIn: false, presentingAuthor: true);
-    expect(stranger.status, 403);
-    expect(stranger.message, certificateAuthorMessage);
-    expect(author.allowed, isTrue);
-    expect(author.status, 200);
+  test('certificate access allows any signed-in participant', () {
+    final signedIn = decideCertificate(signedIn: true);
+    final signedOut = decideCertificate(signedIn: false);
+    expect(signedIn.allowed, isTrue);
+    expect(signedIn.status, 200);
     expect(signedOut.status, 401);
   });
 

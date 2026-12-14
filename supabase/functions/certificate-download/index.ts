@@ -1,6 +1,6 @@
-// Presenting-author certificates. Signed-in authors can download from any
-// network while hosting is still up; the stack is temporary, so they should
-// save a local copy. Keep the decision aligned with lib/domain/certificate_access.dart.
+// Participant certificates. Any signed-in user can download their own PDF
+// from any network while hosting is still up; save a local copy. Keep the
+// decision aligned with lib/domain/certificate_access.dart.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
@@ -10,7 +10,6 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const authorMessage = "Certificates are available to presenting authors.";
 const notUploadedMessage = "Certificate is not uploaded yet.";
 
 function json(status: number, body: Record<string, unknown>) {
@@ -45,13 +44,6 @@ Deno.serve(async (req) => {
   const admin = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: registration } = await admin
-    .from("registrations")
-    .select("id, registering_for_paper, details_verified")
-    .eq("id", registrationId)
-    .maybeSingle();
-  const presenting = registration?.registering_for_paper === true && registration?.details_verified === true;
-  if (!presenting) return json(403, { error: authorMessage });
 
   const { data: certificate } = await admin
     .from("author_certificates")

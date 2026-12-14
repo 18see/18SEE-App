@@ -212,7 +212,7 @@ class _AccountExtras extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    if (model.profile?.registeringForPaper != true) {
+    if (model.profile == null) {
       return const SizedBox.shrink();
     }
     return Card(
