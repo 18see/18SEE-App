@@ -252,7 +252,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get certificateWifiHint =>
-      'Download works from any internet connection. Save a copy — this service will not stay online forever.';
+      'Download works from any internet connection. Save a copy, this service will not stay online forever.';
 
   @override
   String get certificateDialogTitle => 'Certificate';
