@@ -12,11 +12,27 @@ const cors = {
 
 const notUploadedMessage = "Certificate is not uploaded yet.";
 
+type CertKind = "participation" | "best_presentation";
+
 function json(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...cors, "Content-Type": "application/json" },
   });
+}
+
+function pathKind(storagePath: string): CertKind | null {
+  if (storagePath.endsWith("/certificate.pdf") || storagePath === "certificate.pdf") {
+    return "participation";
+  }
+  if (storagePath.endsWith("/best_presentation_award.pdf")) {
+    return "best_presentation";
+  }
+  return null;
+}
+
+function fileNameFor(kind: CertKind) {
+  return kind === "best_presentation" ? "best_presentation_award.pdf" : "certificate.pdf";
 }
 
 Deno.serve(async (req) => {
@@ -29,6 +45,19 @@ Deno.serve(async (req) => {
   const authorization = req.headers.get("Authorization") ?? "";
   if (!url || !serviceKey || !anonKey || !authorization) {
     return json(401, { error: "Sign in to download your certificate." });
+  }
+
+  let kind: CertKind = "participation";
+  let availabilityOnly = false;
+  try {
+    const body = await req.json().catch(() => ({}));
+    if (body && typeof body === "object") {
+      if (body.availabilityOnly === true) availabilityOnly = true;
+      const raw = String(body.kind ?? "participation").trim();
+      if (raw === "best_presentation" || raw === "participation") kind = raw;
+    }
+  } catch {
+    // empty body is fine
   }
 
   const caller = createClient(url, anonKey, {
@@ -45,18 +74,34 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data: certificate } = await admin
+  const { data: rows } = await admin
     .from("author_certificates")
     .select("storage_path")
-    .eq("registration_id", registrationId)
-    .limit(1)
-    .maybeSingle();
-  if (!certificate?.storage_path) {
-    return json(404, { error: notUploadedMessage });
+    .eq("registration_id", registrationId);
+
+  const available = { participation: false, bestPresentation: false };
+  const byKind: Partial<Record<CertKind, string>> = {};
+  for (const row of rows ?? []) {
+    const path = String(row.storage_path ?? "");
+    const k = pathKind(path);
+    if (!k) continue;
+    byKind[k] = path;
+    if (k === "participation") available.participation = true;
+    if (k === "best_presentation") available.bestPresentation = true;
   }
-  const signed = await admin.storage.from("certificates").createSignedUrl(certificate.storage_path, 60 * 5);
+
+  if (availabilityOnly) {
+    return json(200, { available });
+  }
+
+  const storagePath = byKind[kind] ?? `${registrationId}/${fileNameFor(kind)}`;
+  if (!byKind[kind]) {
+    return json(404, { error: notUploadedMessage, available });
+  }
+
+  const signed = await admin.storage.from("certificates").createSignedUrl(storagePath, 60 * 5);
   if (signed.error || !signed.data?.signedUrl) {
-    return json(500, { error: "The certificate could not be prepared." });
+    return json(500, { error: "The certificate could not be prepared.", available });
   }
-  return json(200, { url: signed.data.signedUrl });
+  return json(200, { url: signed.data.signedUrl, available, kind });
 });

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../../data/conference_repository.dart';
 import '../../../../domain/qr_payload.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/page_body.dart';
@@ -189,9 +190,9 @@ class _AccountExtras extends StatelessWidget {
 
   final AccountViewModel model;
 
-  Future<void> _onDownload(BuildContext context) async {
+  Future<void> _onDownload(BuildContext context, {required CertificateKind kind}) async {
     final l10n = AppLocalizations.of(context);
-    final message = await model.downloadCertificate();
+    final message = await model.downloadCertificate(kind: kind);
     if (message == null || !context.mounted) return;
     await showDialog<void>(
       context: context,
@@ -215,13 +216,26 @@ class _AccountExtras extends StatelessWidget {
     if (model.profile == null) {
       return const SizedBox.shrink();
     }
+    final hasParticipation = model.certificateAvailability.participation;
+    final hasAward = model.certificateAvailability.bestPresentation;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FilledButton(onPressed: () => _onDownload(context), child: Text(l10n.certificate)),
+            if (hasParticipation || !hasAward)
+              FilledButton(
+                onPressed: () => _onDownload(context, kind: CertificateKind.participation),
+                child: Text(l10n.certificate),
+              ),
+            if (hasAward) ...[
+              if (hasParticipation) const SizedBox(height: 8),
+              FilledButton(
+                onPressed: () => _onDownload(context, kind: CertificateKind.bestPresentation),
+                child: const Text('Download Best Presentation Award'),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               model.certificateMessage ?? l10n.certificateWifiHint,

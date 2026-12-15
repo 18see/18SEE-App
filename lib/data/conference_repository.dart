@@ -573,21 +573,60 @@ class ConferenceRepository {
     await _client.from('technical_session_papers').delete().eq('id', id);
   }
 
-  Future<CertificateResult> downloadCertificate() async {
+  Future<CertificateAvailability> certificateAvailability() async {
     try {
-      final response = await _client.functions.invoke('certificate-download');
+      final response = await _client.functions.invoke(
+        'certificate-download',
+        body: {'availabilityOnly': true},
+      );
+      final data = response.data;
+      if (data is Map && data['available'] is Map) {
+        final available = Map<String, dynamic>.from(data['available'] as Map);
+        return CertificateAvailability(
+          participation: available['participation'] == true,
+          bestPresentation: available['bestPresentation'] == true,
+        );
+      }
+    } on FunctionException {
+      // Fall through to empty availability.
+    }
+    return const CertificateAvailability();
+  }
+
+  Future<CertificateResult> downloadCertificate({CertificateKind kind = CertificateKind.participation}) async {
+    try {
+      final response = await _client.functions.invoke(
+        'certificate-download',
+        body: {'kind': kind.apiValue},
+      );
       final data = response.data;
       if (data is Map && data['url'] is String) {
-        return CertificateResult(url: data['url'] as String, message: '');
+        return CertificateResult(
+          url: data['url'] as String,
+          message: '',
+          available: _certificateAvailabilityFrom(data['available']),
+        );
       }
     } on FunctionException catch (error) {
       final details = error.details;
       final message = details is Map && details['error'] is String
           ? details['error'] as String
           : 'The certificate could not be prepared.';
-      return CertificateResult(url: null, message: message);
+      return CertificateResult(
+        url: null,
+        message: message,
+        available: details is Map ? _certificateAvailabilityFrom(details['available']) : null,
+      );
     }
     return const CertificateResult(url: null, message: 'The certificate could not be prepared.');
+  }
+
+  CertificateAvailability? _certificateAvailabilityFrom(Object? raw) {
+    if (raw is! Map) return null;
+    return CertificateAvailability(
+      participation: raw['participation'] == true,
+      bestPresentation: raw['bestPresentation'] == true,
+    );
   }
 
   Future<OtpLookupResult> lookupLatestOtp(String participantCode) async {
@@ -711,7 +750,8 @@ class ConferenceRepository {
           bytes,
           fileOptions: const FileOptions(upsert: true, contentType: 'application/pdf'),
         );
-    await _client.from('author_certificates').delete().eq('registration_id', person.id);
+    // Only replace the participation certificate — keep best-presentation awards.
+    await _client.from('author_certificates').delete().eq('registration_id', person.id).eq('storage_path', path);
     await _client.from('author_certificates').insert({
       'registration_id': person.id,
       'storage_path': path,
@@ -906,11 +946,30 @@ class ScanWriteResult {
   final Map<String, int> counts;
 }
 
+enum CertificateKind {
+  participation('participation'),
+  bestPresentation('best_presentation');
+
+  const CertificateKind(this.apiValue);
+  final String apiValue;
+}
+
+class CertificateAvailability {
+  const CertificateAvailability({
+    this.participation = false,
+    this.bestPresentation = false,
+  });
+
+  final bool participation;
+  final bool bestPresentation;
+}
+
 class CertificateResult {
-  const CertificateResult({required this.url, required this.message});
+  const CertificateResult({required this.url, required this.message, this.available});
 
   final String? url;
   final String message;
+  final CertificateAvailability? available;
 }
 
 class OtpLookupResult {

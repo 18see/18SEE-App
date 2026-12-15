@@ -31,6 +31,7 @@ class AccountViewModel extends ChangeNotifier {
   String? notice;
   /// Shown under the download button and in the OK dialog after a failed try.
   String? certificateMessage;
+  CertificateAvailability certificateAvailability = const CertificateAvailability();
 
   Future<void> load() async {
     loading = true;
@@ -39,6 +40,9 @@ class AccountViewModel extends ChangeNotifier {
       profile = await _repository.registrationForCurrentUser(registrationId);
       photoUrl = await _repository.signedPhotoUrl(profile?.photoPath);
       error = profile == null ? 'Your registration could not be opened.' : null;
+      if (profile != null) {
+        certificateAvailability = await _repository.certificateAvailability();
+      }
     } catch (_) {
       error = 'Your registration could not be opened.';
     } finally {
@@ -77,12 +81,15 @@ class AccountViewModel extends ChangeNotifier {
 
   /// Returns a message when the download did not open a file, so the view can
   /// show an OK dialog next to the button text.
-  Future<String?> downloadCertificate() async {
+  Future<String?> downloadCertificate({CertificateKind kind = CertificateKind.participation}) async {
     certificateMessage = null;
     error = null;
     notifyListeners();
     try {
-      final result = await _repository.downloadCertificate();
+      final result = await _repository.downloadCertificate(kind: kind);
+      if (result.available != null) {
+        certificateAvailability = result.available!;
+      }
       if (result.url != null) {
         final uri = Uri.tryParse(result.url!);
         if (uri != null) {
