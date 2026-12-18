@@ -218,22 +218,30 @@ class _AccountExtras extends StatelessWidget {
     }
     final hasParticipation = model.certificateAvailability.participation;
     final hasAward = model.certificateAvailability.bestPresentation;
+    final hasPresentation = model.certificateAvailability.presentation;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (hasParticipation || !hasAward)
+            if (hasParticipation || (!hasAward && !hasPresentation))
               FilledButton(
                 onPressed: () => _onDownload(context, kind: CertificateKind.participation),
                 child: Text(l10n.certificate),
               ),
             if (hasAward) ...[
-              if (hasParticipation) const SizedBox(height: 8),
+              if (hasParticipation || hasPresentation) const SizedBox(height: 8),
               FilledButton(
                 onPressed: () => _onDownload(context, kind: CertificateKind.bestPresentation),
                 child: const Text('Download Best Presentation Award'),
+              ),
+            ],
+            if (hasPresentation) ...[
+              if (hasParticipation || hasAward) const SizedBox(height: 8),
+              FilledButton(
+                onPressed: () => _onDownload(context, kind: CertificateKind.presentation),
+                child: const Text('Download Presentation Certificate'),
               ),
             ],
             const SizedBox(height: 8),

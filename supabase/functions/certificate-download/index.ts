@@ -12,7 +12,7 @@ const cors = {
 
 const notUploadedMessage = "Certificate is not uploaded yet.";
 
-type CertKind = "participation" | "best_presentation";
+type CertKind = "participation" | "best_presentation" | "presentation";
 
 function json(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
@@ -28,11 +28,16 @@ function pathKind(storagePath: string): CertKind | null {
   if (storagePath.endsWith("/best_presentation_award.pdf")) {
     return "best_presentation";
   }
+  if (storagePath.endsWith("/presentation.pdf")) {
+    return "presentation";
+  }
   return null;
 }
 
 function fileNameFor(kind: CertKind) {
-  return kind === "best_presentation" ? "best_presentation_award.pdf" : "certificate.pdf";
+  if (kind === "best_presentation") return "best_presentation_award.pdf";
+  if (kind === "presentation") return "presentation.pdf";
+  return "certificate.pdf";
 }
 
 Deno.serve(async (req) => {
@@ -54,7 +59,7 @@ Deno.serve(async (req) => {
     if (body && typeof body === "object") {
       if (body.availabilityOnly === true) availabilityOnly = true;
       const raw = String(body.kind ?? "participation").trim();
-      if (raw === "best_presentation" || raw === "participation") kind = raw;
+      if (raw === "best_presentation" || raw === "participation" || raw === "presentation") kind = raw;
     }
   } catch {
     // empty body is fine
@@ -79,7 +84,7 @@ Deno.serve(async (req) => {
     .select("storage_path")
     .eq("registration_id", registrationId);
 
-  const available = { participation: false, bestPresentation: false };
+  const available = { participation: false, bestPresentation: false, presentation: false };
   const byKind: Partial<Record<CertKind, string>> = {};
   for (const row of rows ?? []) {
     const path = String(row.storage_path ?? "");
@@ -88,6 +93,7 @@ Deno.serve(async (req) => {
     byKind[k] = path;
     if (k === "participation") available.participation = true;
     if (k === "best_presentation") available.bestPresentation = true;
+    if (k === "presentation") available.presentation = true;
   }
 
   if (availabilityOnly) {

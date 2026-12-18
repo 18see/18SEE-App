@@ -585,6 +585,7 @@ class ConferenceRepository {
         return CertificateAvailability(
           participation: available['participation'] == true,
           bestPresentation: available['bestPresentation'] == true,
+          presentation: available['presentation'] == true,
         );
       }
     } on FunctionException {
@@ -626,6 +627,7 @@ class ConferenceRepository {
     return CertificateAvailability(
       participation: raw['participation'] == true,
       bestPresentation: raw['bestPresentation'] == true,
+      presentation: raw['presentation'] == true,
     );
   }
 
@@ -948,7 +950,8 @@ class ScanWriteResult {
 
 enum CertificateKind {
   participation('participation'),
-  bestPresentation('best_presentation');
+  bestPresentation('best_presentation'),
+  presentation('presentation');
 
   const CertificateKind(this.apiValue);
   final String apiValue;
@@ -958,10 +961,12 @@ class CertificateAvailability {
   const CertificateAvailability({
     this.participation = false,
     this.bestPresentation = false,
+    this.presentation = false,
   });
 
   final bool participation;
   final bool bestPresentation;
+  final bool presentation;
 }
 
 class CertificateResult {
