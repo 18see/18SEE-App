@@ -555,7 +555,7 @@ abstract class AppLocalizations {
   /// No description provided for @certificate.
   ///
   /// In en, this message translates to:
-  /// **'Download certificate'**
+  /// **'Download Participation Certificate'**
   String get certificate;
 
   /// No description provided for @certificateWifiHint.

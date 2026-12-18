@@ -248,7 +248,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noCategories => 'No categories published yet.';
 
   @override
-  String get certificate => 'Download certificate';
+  String get certificate => 'Download Participation Certificate';
 
   @override
   String get certificateWifiHint =>
